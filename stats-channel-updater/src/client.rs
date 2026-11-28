@@ -36,6 +36,7 @@ impl Client {
             .client
             .get(self.config.server_counter_url.clone())
             .send()?
+            .error_for_status()?
             .json()?;
 
         Ok(res.count)

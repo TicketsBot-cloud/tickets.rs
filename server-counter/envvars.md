@@ -1,3 +1,9 @@
 - SERVER_ADDR
 - CACHE_URI
+- REDIS_ADDR
 - CORS_ORIGIN (optional, defaults to https://tickets.bot)
+- COUNT_SOURCE (optional, `cache` or `shards`, defaults to `cache`)
+  - `cache` counts rows in the cache's guilds table.
+  - `shards` sums the public sharder's per-shard guild sets in Redis (`tickets:shard_guilds:public:{num_shards}:{shard_id}`). A shard's set is only trusted once a READY for the current layout has rebuilt it, which the sharder records in `tickets:shard_guilds_meta:public:{num_shards}:{shard_id}`. A new total is only published once every shard is trusted; until then the previous value is kept and a warning is logged if that lasts more than 10 minutes. Each published total is persisted to `tickets:server_count:public` (no TTL) and used as the starting value after a restart. There is no fallback to the cache count: with neither a persisted nor a published value, `/total` returns 503.
+  - The set and meta keys have a 10 minute TTL which each live shard refreshes every 15 seconds, so keys for abandoned shard ids or layouts expire. This relies on Redis not evicting them early, so it must run with `maxmemory 0` or a `noeviction` policy.
+  - Only switch to `shards` once every shard has identified (not resumed) on a sharder build that writes these sets.

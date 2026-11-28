@@ -116,7 +116,7 @@ impl<C: Cache> Worker<C> {
             }
             // Unavailable means a Discord outage, not a removal; the guild comes back with a GUILD_CREATE
             Event::GuildDelete(g) if g.unavailable == Some(true) => cachable = false,
-            Event::GuildDelete(g) => self.cache.delete_guild(g.id).await?,
+            Event::GuildDelete(g) => self.cache.delete_guild_from_bot(g.id, bot_id).await?,
             // When removing members, also remove the user, as it's too expensive to check if the user is in another guild.
             // It is cheaper to just fetch the user again later.
             Event::GuildBanAdd(ev) => self.remove_member_and_user(ev.user.id, ev.guild_id).await?,

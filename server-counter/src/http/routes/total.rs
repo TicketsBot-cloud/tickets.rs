@@ -23,7 +23,13 @@ pub async fn total_handler<T: Cache>(
         HeaderValue::from_str(&origin).expect("Invalid CORS_ORIGIN"),
     );
 
-    let body = Response::success(count);
+    if count == 0 {
+        return (
+            StatusCode::SERVICE_UNAVAILABLE,
+            headers,
+            Json(Response::error("server count not available yet")),
+        );
+    }
 
-    (StatusCode::OK, headers, Json(body))
+    (StatusCode::OK, headers, Json(Response::success(count)))
 }
