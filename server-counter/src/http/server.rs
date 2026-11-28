@@ -1,16 +1,20 @@
 use super::routes;
-use crate::{Config, Error};
+use super::shard_count::{
+    guild_set_key, guild_set_meta_key, HoldTracker, ShardCountState, ShardObservation,
+    PUBLISHED_COUNT_KEY,
+};
+use crate::{Config, CountSource, Error};
 use axum::routing::get;
 use axum::{Extension, Router};
 use cache::Cache;
 use deadpool_redis::redis::AsyncCommands;
 use deadpool_redis::Pool as RedisPool;
-use log::{error, warn};
+use log::{debug, error, info, warn};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, RwLock};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 use tokio::time::sleep;
 
 #[derive(Serialize, Clone, Debug)]
@@ -72,6 +76,7 @@ const STALE_THRESHOLD_SECS: u64 = 45;
 pub struct Server<T: Cache> {
     pub config: Config,
     pub cache: T,
+    // 0 means nothing to serve yet, which the routes turn into a 503
     pub count: AtomicUsize,
     pub redis: RedisPool,
     pub shards_snapshot: RwLock<ShardsSnapshot>,
@@ -91,8 +96,13 @@ impl<T: Cache> Server<T> {
     pub async fn start(self) -> Result<(), Error> {
         let server = Arc::new(self);
 
-        server.clone().start_update_loop();
+        info!("Counting servers from {:?}", server.config.count_source);
+
         server.clone().start_shard_status_loop();
+        match server.config.count_source {
+            CountSource::Cache => server.clone().start_update_loop(),
+            CountSource::Shards => server.clone().start_shard_count_loop(),
+        }
 
         let app = Router::new()
             .route("/total", get(routes::total_handler::<T>))
@@ -126,6 +136,123 @@ impl<T: Cache> Server<T> {
                 sleep(Duration::from_secs(15)).await;
             }
         });
+    }
+
+    fn start_shard_count_loop(self: Arc<Self>) {
+        tokio::spawn(async move {
+            let mut state = ShardCountState::default();
+            let mut hold = HoldTracker::new(Duration::from_secs(600));
+            let mut seeded = false;
+
+            loop {
+                // Serve the last total any instance published until this one can publish its own
+                if !seeded {
+                    match self.read_published_count().await {
+                        Ok(seed) => {
+                            seeded = true;
+                            if let Some(seed) = seed.filter(|&c| c > 0) {
+                                info!("Seeded server count from Redis: {}", seed);
+                                let _ = self.count.compare_exchange(
+                                    0,
+                                    seed,
+                                    Ordering::Relaxed,
+                                    Ordering::Relaxed,
+                                );
+                            }
+                        }
+                        Err(e) => warn!("Failed to read persisted server count: {}", e),
+                    }
+                }
+
+                let observed_num_shards = self
+                    .shards_snapshot
+                    .read()
+                    .map(|s| s.total_shards)
+                    .unwrap_or(0);
+                let num_shards = if observed_num_shards > 0 {
+                    observed_num_shards
+                } else {
+                    state.num_shards()
+                };
+
+                let observations = if num_shards > 0 {
+                    match self.read_guild_sets(num_shards).await {
+                        Ok(v) => v,
+                        Err(e) => {
+                            warn!("Failed to read shard guild sets: {}", e);
+                            Vec::new()
+                        }
+                    }
+                } else {
+                    Vec::new()
+                };
+
+                match state.update(observed_num_shards, &observations) {
+                    Some(total) if total > 0 => {
+                        hold.published();
+                        self.count.store(total, Ordering::Relaxed);
+                        seeded = true;
+                        if let Err(e) = self.write_published_count(total).await {
+                            warn!("Failed to persist server count: {}", e);
+                        }
+                    }
+                    _ => {
+                        debug!(
+                            "Not every shard has a trusted guild set, holding the published count (num_shards = {})",
+                            state.num_shards()
+                        );
+                        if let Some(held_for) = hold.holding(Instant::now()) {
+                            warn!(
+                                "Server count held for {}s, untrusted shards for num_shards = {}: {:?}",
+                                held_for.as_secs(),
+                                state.num_shards(),
+                                state.untrusted_shards()
+                            );
+                        }
+                    }
+                }
+
+                sleep(Duration::from_secs(15)).await;
+            }
+        });
+    }
+
+    async fn read_published_count(&self) -> Result<Option<usize>, Error> {
+        let mut conn = self.redis.get().await?;
+        Ok(conn.get(PUBLISHED_COUNT_KEY).await?)
+    }
+
+    async fn write_published_count(&self, count: usize) -> Result<(), Error> {
+        let mut conn = self.redis.get().await?;
+        conn.set::<_, _, ()>(PUBLISHED_COUNT_KEY, count).await?;
+        Ok(())
+    }
+
+    async fn read_guild_sets(
+        &self,
+        num_shards: u16,
+    ) -> Result<Vec<Option<ShardObservation>>, Error> {
+        let meta_keys: Vec<String> = (0..num_shards)
+            .map(|shard_id| guild_set_meta_key(num_shards, shard_id))
+            .collect();
+
+        let mut pipe = deadpool_redis::redis::pipe();
+        for shard_id in 0..num_shards {
+            pipe.scard(guild_set_key(num_shards, shard_id));
+        }
+
+        let mut conn = self.redis.get().await?;
+        let metas: Vec<Option<u16>> = deadpool_redis::redis::cmd("MGET")
+            .arg(&meta_keys)
+            .query_async(&mut conn)
+            .await?;
+        let counts: Vec<usize> = pipe.query_async(&mut conn).await?;
+
+        Ok(metas
+            .into_iter()
+            .zip(counts)
+            .map(|(meta, count)| Some(ShardObservation { meta, count }))
+            .collect())
     }
 
     fn start_shard_status_loop(self: Arc<Self>) {

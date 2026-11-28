@@ -35,6 +35,7 @@ impl Retriever {
             .get(url)
             .send()
             .await
+            .and_then(|r| r.error_for_status())
             .map_err(UpdaterError::ReqwestError)?
             .json()
             .await

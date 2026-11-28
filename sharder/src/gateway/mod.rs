@@ -25,6 +25,9 @@ mod worker_response;
 
 mod whitelabel_utils;
 
+#[cfg(not(feature = "whitelabel"))]
+mod guild_set;
+
 mod timer;
 pub use timer::timer;
 
