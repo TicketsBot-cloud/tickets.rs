@@ -39,6 +39,7 @@ use super::payloads;
 use super::payloads::event::Event;
 use super::payloads::parser::find_opcode;
 use super::payloads::parser::find_seq;
+use super::payloads::parser::{is_guild_create, truncate_for_log};
 use super::payloads::{Dispatch, Opcode};
 use super::session_store::SessionData;
 use super::timer;
@@ -496,7 +497,13 @@ impl<T: EventForwarder> Shard<T> {
                 let dispatch = match serde_json::from_str(raw.as_str()) {
                     Ok(dispatch) => dispatch,
                     Err(e) => {
-                        error!(error = %e, raw = %raw, "Error deserializing dispatch payload");
+                        error!(error = %e, raw = %truncate_for_log(&raw), "Error deserializing dispatch payload");
+
+                        // The guild still arrived. Not counting it would hold the shard below the
+                        // readiness threshold, and the shards after it in the cluster never start.
+                        if is_guild_create(&raw) {
+                            self.increment_received_count().await;
+                        }
                         return;
                     }
                 };
