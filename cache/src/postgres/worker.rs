@@ -88,7 +88,7 @@ impl Worker {
                 let _ = tx.send(self.get_guild(id).await);
                 Ok(())
             }
-            CachePayload::DeleteGuild { id } => self.delete_guild(id).await,
+            CachePayload::DeleteGuild { id, bot_id } => self.delete_guild(id, bot_id).await,
             CachePayload::GetGuildCount { tx } => {
                 let _ = tx.send(self.get_guild_count().await);
                 Ok(())
@@ -264,8 +264,12 @@ impl Worker {
     }
 
     #[tracing::instrument(skip(self))]
-    async fn delete_guild(&self, id: Snowflake) -> Result<()> {
-        let query = r#"DELETE FROM guilds WHERE "guild_id" = $1;"#;
+    async fn delete_guild(&self, id: Snowflake, bot_id: Option<Snowflake>) -> Result<()> {
+        let query = match bot_id {
+            None => DELETE_GUILD_CASCADE_QUERY,
+            Some(_) => DELETE_GUILD_ROW_QUERY,
+        };
+
         self.client
             .execute(query, &[&(id.0 as i64)])
             .await
@@ -643,6 +647,22 @@ struct StampedChannel<'a> {
 }
 
 const OBFUSCATED_FLAG: u64 = 1 << 17;
+
+// One statement so the cascade is atomic without needing a `&mut Client` transaction
+const DELETE_GUILD_CASCADE_QUERY: &str = r#"WITH
+    m AS (DELETE FROM members WHERE "guild_id" = $1),
+    v AS (DELETE FROM voice_states WHERE "guild_id" = $1),
+    r AS (DELETE FROM roles WHERE "guild_id" = $1),
+    e AS (DELETE FROM emojis WHERE "guild_id" = $1),
+    c AS (DELETE FROM channels WHERE "guild_id" = $1)
+DELETE FROM guilds WHERE "guild_id" = $1;"#;
+
+// The cache is shared by every bot, so one bot leaving must not wipe what another still serves
+// (the usual whitelabel setup kicks the public bot after adding theirs). channels.cached_by
+// cannot tell us whether another bot remains: the Go cache writers overwrite it with NULL and
+// both bots' channel events overwrite it with their own id, last writer wins. cleanupdaemon
+// purges the rest once every bot has gone.
+const DELETE_GUILD_ROW_QUERY: &str = r#"DELETE FROM guilds WHERE "guild_id" = $1;"#;
 
 fn build_store_channels_query(channels: Vec<Channel>, bot_id: Option<Snowflake>) -> Result<String> {
     let mut query =

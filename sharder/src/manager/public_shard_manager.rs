@@ -5,7 +5,7 @@ use tracing::{error, info, warn};
 use super::Options;
 use super::ShardManager;
 
-use crate::gateway::{payloads::Identify, Shard, ShardInfo};
+use crate::gateway::{guild_set_meta_key, guild_set_trusted, payloads::Identify, Shard, ShardInfo};
 use crate::{RedisSessionStore, SessionData, SessionStore, ShardIdentifier};
 
 use std::collections::HashMap;
@@ -115,13 +115,21 @@ impl<T: EventForwarder> ShardManager for PublicShardManager<T> {
             let sm = Arc::clone(&self);
 
             debug!("Fetching resume data");
-            let resume_data = match self.session_store.get(shard_id.into()).await {
+            let mut resume_data = match self.session_store.get(shard_id.into()).await {
                 Ok(data) => data,
                 Err(e) => {
                     error!(error = %e, "Failed to get session data"); // Continue
                     None
                 }
             };
+
+            if resume_data.is_some() {
+                let meta_key = guild_set_meta_key(self.options.shard_count.total, shard_id);
+                if guild_set_trusted(&self.redis, &meta_key).await == Some(false) {
+                    info!(shard_id = %shard_id, "No trusted guild set, identifying instead of resuming");
+                    resume_data = None;
+                }
+            }
 
             tokio::spawn(async move {
                 let mut ready_tx = Some(ready_tx);

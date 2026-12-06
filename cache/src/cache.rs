@@ -15,6 +15,9 @@ pub trait Cache: Send + Sync + 'static {
     }
     async fn get_guild(&self, id: Snowflake) -> Result<Option<Guild>>;
     async fn delete_guild(&self, id: Snowflake) -> Result<()>;
+    async fn delete_guild_from_bot(&self, id: Snowflake, _bot_id: Snowflake) -> Result<()> {
+        self.delete_guild(id).await
+    }
     async fn get_guild_count(&self) -> Result<usize>;
 
     async fn store_channel(&self, channel: Channel) -> Result<()>;
