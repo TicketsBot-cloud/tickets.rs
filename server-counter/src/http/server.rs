@@ -1,7 +1,8 @@
 use super::routes;
 use super::shard_count::{
-    guild_set_key, guild_set_meta_key, HoldTracker, ShardCountState, ShardObservation,
-    PUBLISHED_COUNT_KEY,
+    group_by_public_shard, guild_set_key, guild_set_meta_key, whitelabel_guild_set_key,
+    whitelabel_guild_set_meta_key, HoldTracker, ShardCountState, ShardObservation,
+    PUBLISHED_COUNT_KEY, WHITELABEL_GUILD_SET_INDEX_KEY, WHITELABEL_SET_MAX_AGE_SECS,
 };
 use crate::{Config, CountSource, Error};
 use axum::routing::get;
@@ -11,7 +12,7 @@ use deadpool_redis::redis::AsyncCommands;
 use deadpool_redis::Pool as RedisPool;
 use log::{debug, error, info, warn};
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, RwLock};
 use std::time::{Duration, Instant};
@@ -143,6 +144,7 @@ impl<T: Cache> Server<T> {
             let mut state = ShardCountState::default();
             let mut hold = HoldTracker::new(Duration::from_secs(600));
             let mut seeded = false;
+            let mut whitelabel_last: usize = 0;
 
             loop {
                 // Serve the last total any instance published until this one can publish its own
@@ -188,7 +190,31 @@ impl<T: Cache> Server<T> {
                 };
 
                 match state.update(observed_num_shards, &observations) {
-                    Some(total) if total > 0 => {
+                    Some(public_total) if public_total > 0 => {
+                        let whitelabel_only = if self.config.include_whitelabel {
+                            match self.count_whitelabel_only(state.num_shards()).await {
+                                Ok(n) => {
+                                    whitelabel_last = n;
+                                    n
+                                }
+                                Err(e) => {
+                                    warn!(
+                                        "Failed to count whitelabel-only servers, reusing {}: {}",
+                                        whitelabel_last, e
+                                    );
+                                    whitelabel_last
+                                }
+                            }
+                        } else {
+                            0
+                        };
+
+                        let total = public_total + whitelabel_only;
+                        debug!(
+                            "Server count {} (public {}, whitelabel only {})",
+                            total, public_total, whitelabel_only
+                        );
+
                         hold.published();
                         self.count.store(total, Ordering::Relaxed);
                         seeded = true;
@@ -253,6 +279,76 @@ impl<T: Cache> Server<T> {
             .zip(counts)
             .map(|(meta, count)| Some(ShardObservation { meta, count }))
             .collect())
+    }
+
+    /// Servers with a live whitelabel bot that are not already in a public shard's set, each
+    /// counted once however many whitelabel bots it has.
+    async fn count_whitelabel_only(&self, num_shards: u16) -> Result<usize, Error> {
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_secs();
+        let cutoff = now.saturating_sub(WHITELABEL_SET_MAX_AGE_SECS);
+
+        let mut conn = self.redis.get().await?;
+
+        let (bot_ids,): (Vec<u64>,) = deadpool_redis::redis::pipe()
+            .cmd("ZREMRANGEBYSCORE")
+            .arg(WHITELABEL_GUILD_SET_INDEX_KEY)
+            .arg("-inf")
+            .arg(format!("({}", cutoff))
+            .ignore()
+            .cmd("ZRANGEBYSCORE")
+            .arg(WHITELABEL_GUILD_SET_INDEX_KEY)
+            .arg(cutoff)
+            .arg("+inf")
+            .query_async(&mut conn)
+            .await?;
+
+        if bot_ids.is_empty() {
+            return Ok(0);
+        }
+
+        let meta_keys: Vec<String> = bot_ids
+            .iter()
+            .map(|&id| whitelabel_guild_set_meta_key(id))
+            .collect();
+        let metas: Vec<Option<u16>> = deadpool_redis::redis::cmd("MGET")
+            .arg(&meta_keys)
+            .query_async(&mut conn)
+            .await?;
+
+        let trusted: Vec<u64> = bot_ids
+            .into_iter()
+            .zip(metas)
+            .filter_map(|(id, meta)| meta.map(|_| id))
+            .collect();
+
+        if trusted.is_empty() {
+            return Ok(0);
+        }
+
+        let mut pipe = deadpool_redis::redis::pipe();
+        for &id in &trusted {
+            pipe.smembers(whitelabel_guild_set_key(id));
+        }
+        let sets: Vec<Vec<u64>> = pipe.query_async(&mut conn).await?;
+        let guilds: HashSet<u64> = sets.into_iter().flatten().collect();
+
+        let groups = group_by_public_shard(guilds, num_shards);
+        if groups.is_empty() {
+            return Ok(0);
+        }
+
+        let mut pipe = deadpool_redis::redis::pipe();
+        for (&shard_id, ids) in &groups {
+            pipe.cmd("SMISMEMBER")
+                .arg(guild_set_key(num_shards, shard_id))
+                .arg(ids);
+        }
+        let memberships: Vec<Vec<bool>> = pipe.query_async(&mut conn).await?;
+
+        Ok(memberships.iter().flatten().filter(|&&m| !m).count())
     }
 
     fn start_shard_status_loop(self: Arc<Self>) {

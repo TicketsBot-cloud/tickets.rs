@@ -1,4 +1,3 @@
-#[cfg(not(feature = "whitelabel"))]
 use std::collections::HashSet;
 #[cfg(feature = "use-sentry")]
 use std::default::Default;
@@ -96,7 +95,6 @@ pub struct Shard<T: EventForwarder> {
     received_count: usize,
     is_ready: bool,
     // READY's guild ids, so the initial GUILD_CREATE burst does not re-add them one at a time
-    #[cfg(not(feature = "whitelabel"))]
     ready_guild_ids: Option<HashSet<u64>>,
     #[cfg(feature = "resume-after-identify")]
     used_resume: bool,
@@ -151,7 +149,6 @@ impl<T: EventForwarder> Shard<T> {
             ready_guild_count: 0,
             received_count: 0,
             is_ready: false,
-            #[cfg(not(feature = "whitelabel"))]
             ready_guild_ids: None,
             #[cfg(feature = "resume-after-identify")]
             used_resume: false,
@@ -623,13 +620,10 @@ impl<T: EventForwarder> Shard<T> {
                 );
 
                 // READY lists every guild on the shard, unavailable ones included
-                #[cfg(not(feature = "whitelabel"))]
-                {
-                    let ids: Vec<u64> = ready.guilds.iter().map(|g| g.id.0).collect();
-                    self.replace_guild_set(&ids).await;
-                    if !self.is_ready {
-                        self.ready_guild_ids = Some(ids.into_iter().collect());
-                    }
+                let ids: Vec<u64> = ready.guilds.iter().map(|g| g.id.0).collect();
+                self.replace_guild_set(&ids).await;
+                if !self.is_ready {
+                    self.ready_guild_ids = Some(ids.into_iter().collect());
                 }
 
                 return Ok(());
@@ -653,7 +647,6 @@ impl<T: EventForwarder> Shard<T> {
             }
 
             Event::GuildCreate(g) => {
-                #[cfg(not(feature = "whitelabel"))]
                 let in_ready = self
                     .ready_guild_ids
                     .as_ref()
@@ -666,19 +659,15 @@ impl<T: EventForwarder> Shard<T> {
                     error!(error = %e, "Error storing whitelabel guild data");
                 }
 
-                #[cfg(not(feature = "whitelabel"))]
-                {
-                    if !in_ready {
-                        self.add_to_guild_set(g.id).await;
-                    }
-                    if self.is_ready {
-                        self.ready_guild_ids = None;
-                    }
+                if !in_ready {
+                    self.add_to_guild_set(g.id).await;
+                }
+                if self.is_ready {
+                    self.ready_guild_ids = None;
                 }
             }
 
             // An unavailable GUILD_DELETE is an outage, the guild is still ours
-            #[cfg(not(feature = "whitelabel"))]
             Event::GuildDelete(g) if g.unavailable != Some(true) => {
                 self.remove_from_guild_set(g.id).await;
             }
@@ -928,8 +917,18 @@ impl<T: EventForwarder> Shard<T> {
         }
     }
 
+    // No status blob for whitelabel bots, but the guild set still needs its TTL refreshed, and
+    // only a set rebuilt by READY is indexed for the server counter
     #[cfg(feature = "whitelabel")]
-    async fn write_shard_status(&self) {}
+    async fn write_shard_status(&self) {
+        if self.refresh_guild_set().await.is_some() {
+            let now = SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .unwrap_or_default()
+                .as_secs();
+            self.index_whitelabel_guild_set(now).await;
+        }
+    }
 }
 
 #[derive(Serialize)]

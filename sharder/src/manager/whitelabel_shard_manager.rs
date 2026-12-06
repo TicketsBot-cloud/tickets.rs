@@ -3,7 +3,7 @@ use async_trait::async_trait;
 use super::ShardManager;
 
 use crate::gateway::payloads::Identify;
-use crate::gateway::{Shard, ShardInfo};
+use crate::gateway::{guild_set_trusted, whitelabel_guild_set_meta_key, Shard, ShardInfo};
 
 use super::whitelabel_decision::{auth_failure_action, row_action, AuthFailureAction, RowAction};
 use crate::gateway::event_forwarding::EventForwarder;
@@ -258,6 +258,14 @@ impl<T: EventForwarder> WhitelabelShardManager<T> {
             }
         };
 
+        if resume_data.is_some() {
+            let meta_key = whitelabel_guild_set_meta_key(bot_id.0);
+            if guild_set_trusted(&sm.redis, &meta_key).await == Some(false) {
+                info!(bot_id = %bot_id, "No trusted guild set, identifying instead of resuming");
+                resume_data = None;
+            }
+        }
+
         loop {
             // A request made before this point is covered by the row read
             // below, so the stored permit is dropped. A request made after it
@@ -490,7 +498,7 @@ impl<T: EventForwarder> WhitelabelShardManager<T> {
                         // start new bot; new_id 0 comes from a first-bot rollback and has nothing to start
                         if payload.new_id.0 != 0
                             && payload.new_id.0 % (manager.config.sharder_total as u64)
-                            == manager.config.sharder_id as u64
+                                == manager.config.sharder_id as u64
                         {
                             match self.database.whitelabel.get_bot_by_id(payload.new_id).await {
                                 Ok(Some(bot)) => {

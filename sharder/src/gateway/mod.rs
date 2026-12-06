@@ -25,8 +25,12 @@ mod worker_response;
 
 mod whitelabel_utils;
 
-#[cfg(not(feature = "whitelabel"))]
 mod guild_set;
+#[cfg(not(feature = "whitelabel"))]
+pub(crate) use guild_set::guild_set_meta_key;
+pub(crate) use guild_set::guild_set_trusted;
+#[cfg(feature = "whitelabel")]
+pub(crate) use guild_set::whitelabel_guild_set_meta_key;
 
 mod timer;
 pub use timer::timer;

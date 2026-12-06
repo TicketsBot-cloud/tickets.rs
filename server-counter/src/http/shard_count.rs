@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::time::{Duration, Instant};
 
 pub const PUBLISHED_COUNT_KEY: &str = "tickets:server_count:public";
@@ -12,6 +12,45 @@ pub fn guild_set_meta_key(num_shards: u16, shard_id: u16) -> String {
         "tickets:shard_guilds_meta:public:{}:{}",
         num_shards, shard_id
     )
+}
+
+pub fn whitelabel_guild_set_key(bot_id: u64) -> String {
+    format!("tickets:shard_guilds:whitelabel:{}", bot_id)
+}
+
+pub fn whitelabel_guild_set_meta_key(bot_id: u64) -> String {
+    format!("tickets:shard_guilds_meta:whitelabel:{}", bot_id)
+}
+
+pub const WHITELABEL_GUILD_SET_INDEX_KEY: &str = "tickets:shard_guilds:whitelabel:index";
+
+// Matches the guild set TTL, so a bot drops out of the count once its set could have expired
+pub const WHITELABEL_SET_MAX_AGE_SECS: u64 = 600;
+
+/// Discord's shard routing: the shard a guild is on for a given shard count.
+pub fn public_shard_for(guild_id: u64, num_shards: u16) -> u16 {
+    ((guild_id >> 22) % num_shards as u64) as u16
+}
+
+/// Groups guild ids by the public shard whose set would hold them, so each shard's set can be
+/// checked with a single SMISMEMBER.
+pub fn group_by_public_shard(
+    guild_ids: impl IntoIterator<Item = u64>,
+    num_shards: u16,
+) -> BTreeMap<u16, Vec<u64>> {
+    let mut groups: BTreeMap<u16, Vec<u64>> = BTreeMap::new();
+    if num_shards == 0 {
+        return groups;
+    }
+
+    for guild_id in guild_ids {
+        groups
+            .entry(public_shard_for(guild_id, num_shards))
+            .or_default()
+            .push(guild_id);
+    }
+
+    groups
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -274,6 +313,52 @@ mod tests {
                     i
                 );
             }
+        }
+    }
+
+    #[test]
+    fn test_public_shard_for() {
+        let cases: Vec<(&str, u64, u16, u16)> = vec![
+            ("single shard is always 0", 1_000_000 << 22, 1, 0),
+            (
+                "timestamp modulo shard count",
+                1_000_000 << 22,
+                640,
+                (1_000_000 % 640) as u16,
+            ),
+            ("low 22 bits ignored", (5 << 22) | 0x3F_FFFF, 4, 1),
+            ("zero id", 0, 640, 0),
+            ("max id", u64::MAX, 640, ((u64::MAX >> 22) % 640) as u16),
+        ];
+
+        for (name, guild_id, num_shards, expected) in cases {
+            assert_eq!(
+                public_shard_for(guild_id, num_shards),
+                expected,
+                "case {:?}",
+                name
+            );
+        }
+    }
+
+    #[test]
+    fn test_group_by_public_shard() {
+        let cases: Vec<(&str, Vec<u64>, u16, Vec<(u16, Vec<u64>)>)> = vec![
+            ("no guilds", vec![], 4, vec![]),
+            ("no shards known", vec![1 << 22], 0, vec![]),
+            (
+                "grouped by shard in input order",
+                vec![1 << 22, 5 << 22, 2 << 22, 9 << 22],
+                4,
+                vec![(1, vec![1 << 22, 5 << 22, 9 << 22]), (2, vec![2 << 22])],
+            ),
+        ];
+
+        for (name, guild_ids, num_shards, expected) in cases {
+            let got: Vec<(u16, Vec<u64>)> = group_by_public_shard(guild_ids, num_shards)
+                .into_iter()
+                .collect();
+            assert_eq!(got, expected, "case {:?}", name);
         }
     }
 

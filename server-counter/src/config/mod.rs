@@ -7,6 +7,13 @@ pub struct Config {
     pub redis_addr: String,
     #[serde(default)]
     pub count_source: CountSource,
+    /// Only used with `CountSource::Shards`. A restart-only kill switch for the whitelabel part.
+    #[serde(default = "default_true")]
+    pub include_whitelabel: bool,
+}
+
+fn default_true() -> bool {
+    true
 }
 
 #[derive(Debug, Deserialize, Clone, Copy, PartialEq, Eq, Default)]
@@ -65,6 +72,32 @@ mod tests {
         for (input, expected) in cases {
             let got = parse(input).ok().map(|c| c.count_source);
             assert_eq!(got, expected, "COUNT_SOURCE={:?}", input);
+        }
+    }
+
+    #[test]
+    fn test_include_whitelabel() {
+        let cases = [
+            (None, Some(true)),
+            (Some("true"), Some(true)),
+            (Some("false"), Some(false)),
+            (Some("yes"), None),
+            (Some(""), None),
+        ];
+
+        for (input, expected) in cases {
+            let mut vars = vec![
+                ("SERVER_ADDR".to_string(), "0.0.0.0:8080".to_string()),
+                ("CACHE_URI".to_string(), "postgres://localhost".to_string()),
+                ("REDIS_ADDR".to_string(), "localhost:6379".to_string()),
+            ];
+            if let Some(v) = input {
+                vars.push(("INCLUDE_WHITELABEL".to_string(), v.to_string()));
+            }
+            let got = envy::from_iter::<_, Config>(vars)
+                .ok()
+                .map(|c| c.include_whitelabel);
+            assert_eq!(got, expected, "INCLUDE_WHITELABEL={:?}", input);
         }
     }
 }
