@@ -1,5 +1,5 @@
 use super::{
-    ActionRow, Button, CheckboxGroup, Container, File, InputText, Label, MediaGallery,
+    ActionRow, Button, CheckboxGroup, Collapsible, Container, File, InputText, Label, MediaGallery,
     RadioGroup, Section, SelectMenu, Separator, TextDisplay, Thumbnail,
 };
 use serde::de::Error;
@@ -26,6 +26,8 @@ pub enum Component {
     // 19 & 20 are not used
     RadioGroup(Box<RadioGroup>),       // 21
     CheckboxGroup(Box<CheckboxGroup>), // 22
+    // 23 is not used
+    Collapsible(Box<Collapsible>), // 24
 }
 
 #[derive(Serialize_repr, Deserialize_repr, Debug, Copy, Clone)]
@@ -51,6 +53,8 @@ pub enum ComponentType {
     // 19 & 20 are not used
     RadioGroup = 21,
     CheckboxGroup = 22,
+    // 23 is not used
+    Collapsible = 24,
 }
 
 impl TryFrom<u64> for ComponentType {
@@ -78,6 +82,8 @@ impl TryFrom<u64> for ComponentType {
             // 19 & 20 are not used
             21 => Self::RadioGroup,
             22 => Self::CheckboxGroup,
+            // 23 is not used
+            24 => Self::Collapsible,
             _ => return Err(format!("invalid component type \"{}\"", value).into_boxed_str()),
         })
     }
@@ -120,6 +126,9 @@ impl<'de> Deserialize<'de> for Component {
             }
             ComponentType::CheckboxGroup => {
                 serde_json::from_value(value).map(Component::CheckboxGroup)
+            }
+            ComponentType::Collapsible => {
+                serde_json::from_value(value).map(Component::Collapsible)
             }
         }
         .map_err(D::Error::custom)?;
