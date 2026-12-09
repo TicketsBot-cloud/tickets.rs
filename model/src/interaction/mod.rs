@@ -58,7 +58,7 @@ mod text_display;
 pub use text_display::TextDisplay;
 
 mod thumbnail;
-pub use thumbnail::Thumbnail;
+pub use thumbnail::{Thumbnail, ThumbnailSize};
 
 mod media_gallery;
 pub use media_gallery::MediaGallery;
