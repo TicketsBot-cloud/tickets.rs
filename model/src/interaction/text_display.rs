@@ -1,4 +1,4 @@
-use super::{ComponentType};
+use super::ComponentType;
 use serde::{Deserialize, Serialize};
 
 #[derive(Serialize, Deserialize, Debug)]

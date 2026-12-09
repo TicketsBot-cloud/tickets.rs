@@ -54,6 +54,9 @@ pub use guild_application_command_permissions::GuildApplicationCommandPermission
 mod section;
 pub use section::Section;
 
+mod section_v2;
+pub use section_v2::SectionV2;
+
 mod text_display;
 pub use text_display::TextDisplay;
 
@@ -80,3 +83,6 @@ pub use radio_group::{RadioGroup, RadioGroupOption};
 
 mod checkbox_group;
 pub use checkbox_group::{CheckboxGroup, CheckboxGroupOption};
+
+mod overflow_menu;
+pub use overflow_menu::{MenuActionItem, MenuActionItemStyle, OverflowMenu, OverflowMenuGroup};
