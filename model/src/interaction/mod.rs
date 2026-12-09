@@ -80,3 +80,6 @@ pub use radio_group::{RadioGroup, RadioGroupOption};
 
 mod checkbox_group;
 pub use checkbox_group::{CheckboxGroup, CheckboxGroupOption};
+
+mod color_picker;
+pub use color_picker::ColorPicker;
