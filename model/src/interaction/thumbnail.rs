@@ -1,4 +1,4 @@
-use super::{ComponentType};
+use super::ComponentType;
 use serde::{Deserialize, Serialize};
 
 #[derive(Serialize, Deserialize, Debug)]
@@ -24,4 +24,3 @@ pub struct UnfurledMediaItem {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub content_type: Option<Box<str>>,
 }
-
