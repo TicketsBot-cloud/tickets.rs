@@ -7,7 +7,6 @@ pub struct Config {
     pub redis_addr: String,
     #[serde(default)]
     pub count_source: CountSource,
-    /// Only used with `CountSource::Shards`. A restart-only kill switch for the whitelabel part.
     #[serde(default = "default_true")]
     pub include_whitelabel: bool,
 }
@@ -19,10 +18,8 @@ fn default_true() -> bool {
 #[derive(Debug, Deserialize, Clone, Copy, PartialEq, Eq, Default)]
 #[serde(rename_all = "lowercase")]
 pub enum CountSource {
-    /// Row count of the cache's guilds table
     #[default]
     Cache,
-    /// Sum of the sharder's per-shard guild sets in Redis
     Shards,
 }
 

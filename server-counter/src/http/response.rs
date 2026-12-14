@@ -4,7 +4,6 @@ use serde::Serialize;
 #[serde(untagged)]
 pub enum Response {
     Success { success: bool, count: usize },
-    // No `count` field, so a client that ignores the status code cannot read a 0 from it
     Error { success: bool, error: String },
 }
 

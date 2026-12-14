@@ -1,7 +1,6 @@
 use super::Opcode;
 use std::str::FromStr;
 
-// Enough to identify the event and guild; a full GUILD_CREATE can be several hundred KB
 const LOG_PAYLOAD_LIMIT: usize = 2048;
 
 pub fn find_opcode(input: &str) -> Option<Opcode> {

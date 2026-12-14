@@ -27,13 +27,10 @@ pub const WHITELABEL_GUILD_SET_INDEX_KEY: &str = "tickets:shard_guilds:whitelabe
 // Matches the guild set TTL, so a bot drops out of the count once its set could have expired
 pub const WHITELABEL_SET_MAX_AGE_SECS: u64 = 600;
 
-/// Discord's shard routing: the shard a guild is on for a given shard count.
 pub fn public_shard_for(guild_id: u64, num_shards: u16) -> u16 {
     ((guild_id >> 22) % num_shards as u64) as u16
 }
 
-/// Groups guild ids by the public shard whose set would hold them, so each shard's set can be
-/// checked with a single SMISMEMBER.
 pub fn group_by_public_shard(
     guild_ids: impl IntoIterator<Item = u64>,
     num_shards: u16,
@@ -55,14 +52,10 @@ pub fn group_by_public_shard(
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ShardObservation {
-    /// Shard count of the READY that last rebuilt the set, absent until one has
     pub meta: Option<u16>,
     pub count: usize,
 }
 
-/// Sums per-shard guild sets without ever publishing a partial total. A shard's count is only
-/// accepted once its set was rebuilt by a READY for the current shard count, and is then
-/// remembered so an expired status blob or a failed read does not make the total dip.
 #[derive(Debug, Default)]
 pub struct ShardCountState {
     num_shards: u16,
@@ -74,8 +67,6 @@ impl ShardCountState {
         self.num_shards
     }
 
-    /// `observed_num_shards` is 0 when no status blob is live, in which case the previous shard
-    /// count is kept. `observations[i]` is shard i; missing entries are treated as unknown.
     pub fn update(
         &mut self,
         observed_num_shards: u16,
@@ -118,7 +109,12 @@ impl ShardCountState {
     }
 }
 
-/// Decides when a hold on the published count has lasted long enough to be worth a warning.
+pub fn all_live(num_shards: u16, observations: &[Option<ShardObservation>]) -> bool {
+    num_shards > 0
+        && (0..num_shards as usize)
+            .all(|i| matches!(observations.get(i), Some(Some(obs)) if obs.meta == Some(num_shards)))
+}
+
 #[derive(Debug)]
 pub struct HoldTracker {
     threshold: Duration,
@@ -140,7 +136,6 @@ impl HoldTracker {
         self.last_warned = None;
     }
 
-    /// Returns how long the hold has lasted when a warning is due.
     pub fn holding(&mut self, now: Instant) -> Option<Duration> {
         let started = *self.hold_started.get_or_insert(now);
         let held_for = now.saturating_duration_since(started);
@@ -379,6 +374,44 @@ mod tests {
             let mut state = ShardCountState::default();
             state.update(num_shards, &observations);
             assert_eq!(state.untrusted_shards(), expected, "case {:?}", name);
+        }
+    }
+
+    #[test]
+    fn test_all_live() {
+        let cases: Vec<(&str, u16, Vec<Option<ShardObservation>>, bool)> = vec![
+            ("no shards known", 0, vec![], false),
+            ("all live", 2, vec![obs(2, 1), obs(2, 0)], true),
+            ("expired shard", 2, vec![obs(2, 1), None], false),
+            ("unready shard", 2, vec![obs(2, 1), unready(1)], false),
+            (
+                "set from another layout",
+                2,
+                vec![obs(2, 1), obs(4, 1)],
+                false,
+            ),
+            (
+                "fewer observations than shards",
+                3,
+                vec![obs(3, 1), obs(3, 1)],
+                false,
+            ),
+            ("failed read", 2, vec![], false),
+            (
+                "extra observations ignored",
+                2,
+                vec![obs(2, 1), obs(2, 1), None],
+                true,
+            ),
+        ];
+
+        for (name, num_shards, observations, expected) in cases {
+            assert_eq!(
+                all_live(num_shards, &observations),
+                expected,
+                "case {:?}",
+                name
+            );
         }
     }
 

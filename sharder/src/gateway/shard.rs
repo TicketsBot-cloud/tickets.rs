@@ -95,7 +95,6 @@ pub struct Shard<T: EventForwarder> {
     ready_guild_count: u16,
     received_count: usize,
     is_ready: bool,
-    // READY's guild ids, so the initial GUILD_CREATE burst does not re-add them one at a time
     ready_guild_ids: Option<HashSet<u64>>,
     #[cfg(feature = "resume-after-identify")]
     used_resume: bool,
@@ -290,7 +289,11 @@ impl<T: EventForwarder> Shard<T> {
                     match session_tx {
                         Ok(session_tx) => {
                             let identifier = ShardIdentifier::new(self.user_id, self.get_shard_id());
-                            if let Err(e) = session_tx.send((identifier, self.session_data.take())).await {
+                            let session_data = self
+                                .session_data
+                                .take()
+                                .filter(|s| s.unsaved_guild_ids.is_none());
+                            if let Err(e) = session_tx.send((identifier, session_data)).await {
                                 error!(shard_id = %self.get_shard_id(), error = %e, "Error sending session data");
                             }
 
@@ -397,6 +400,7 @@ impl<T: EventForwarder> Shard<T> {
                 }
 
                 _ = status_interval.tick() => {
+                    self.retry_guild_set().await;
                     self.write_shard_status().await;
                 }
 
@@ -616,6 +620,7 @@ impl<T: EventForwarder> Shard<T> {
                     seq: payload.seq,
                     session_id: ready.session_id.clone(),
                     resume_url: Some(ready.resume_gateway_url.clone()),
+                    unsaved_guild_ids: None,
                 });
 
                 self.ready_guild_count = ready.guilds.len() as u16;
@@ -626,9 +631,12 @@ impl<T: EventForwarder> Shard<T> {
                     "Got READY event"
                 );
 
-                // READY lists every guild on the shard, unavailable ones included
                 let ids: Vec<u64> = ready.guilds.iter().map(|g| g.id.0).collect();
-                self.replace_guild_set(&ids).await;
+                if !self.replace_guild_set(&ids).await {
+                    if let Some(session) = self.session_data.as_mut() {
+                        session.unsaved_guild_ids = Some(ids.iter().copied().collect());
+                    }
+                }
                 if !self.is_ready {
                     self.ready_guild_ids = Some(ids.into_iter().collect());
                 }
@@ -674,7 +682,6 @@ impl<T: EventForwarder> Shard<T> {
                 }
             }
 
-            // An unavailable GUILD_DELETE is an outage, the guild is still ours
             Event::GuildDelete(g) if g.unavailable != Some(true) => {
                 self.remove_from_guild_set(g.id).await;
             }
@@ -924,8 +931,7 @@ impl<T: EventForwarder> Shard<T> {
         }
     }
 
-    // No status blob for whitelabel bots, but the guild set still needs its TTL refreshed, and
-    // only a set rebuilt by READY is indexed for the server counter
+    // Whitelabel bots have no status blob, so this only refreshes and indexes the guild set
     #[cfg(feature = "whitelabel")]
     async fn write_shard_status(&self) {
         if self.refresh_guild_set().await.is_some() {

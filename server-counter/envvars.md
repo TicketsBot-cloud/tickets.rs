@@ -4,10 +4,9 @@
 - CORS_ORIGIN (optional, defaults to https://tickets.bot)
 - COUNT_SOURCE (optional, `cache` or `shards`, defaults to `cache`)
   - `cache` counts rows in the cache's guilds table.
-  - `shards` sums the public sharder's per-shard guild sets in Redis (`tickets:shard_guilds:public:{num_shards}:{shard_id}`). A shard's set is only trusted once a READY for the current layout has rebuilt it, which the sharder records in `tickets:shard_guilds_meta:public:{num_shards}:{shard_id}`. A new total is only published once every shard is trusted; until then the previous value is kept and a warning is logged if that lasts more than 10 minutes. Each published total is persisted to `tickets:server_count:public` (no TTL) and used as the starting value after a restart. There is no fallback to the cache count: with neither a persisted nor a published value, `/total` returns 503.
-  - The set and meta keys have a 10 minute TTL which each live shard refreshes every 15 seconds, so keys for abandoned shard ids or layouts expire. This relies on Redis not evicting them early, so it must run with `maxmemory 0` or a `noeviction` policy.
+  - `shards` sums the public sharder's per-shard guild sets in Redis. A new total is only published once a READY for the current layout has rebuilt every shard's set; until then the previous total is kept, with a warning after 10 minutes. The last total is persisted to `tickets:server_count:public` and reused after a restart. With no total yet, `/total` returns 503.
+  - Redis must not evict these keys, so run it with `maxmemory 0` or a `noeviction` policy.
   - Only switch to `shards` once every shard has identified (not resumed) on a sharder build that writes these sets.
 - INCLUDE_WHITELABEL (optional, `true` or `false`, defaults to `true`, only used with `COUNT_SOURCE=shards`)
-  - Adds servers that have a whitelabel bot but not the public bot, so each server is counted once however many of our bots it has.
-  - The whitelabel sharder keeps one set per bot (`tickets:shard_guilds:whitelabel:{bot_id}`, trusted once READY has rebuilt it, recorded in `tickets:shard_guilds_meta:whitelabel:{bot_id}`) and records each trusted refresh in the sorted set `tickets:shard_guilds:whitelabel:index`. Index entries older than 10 minutes are ignored and pruned.
-  - Whitelabel bots never hold back the total. A bot that is not connected, such as one with a revoked token, simply does not contribute. If the whitelabel read fails, the previous whitelabel figure is reused.
+  - Adds servers that have a whitelabel bot but not the public bot, each counted once.
+  - Whitelabel bots never hold back the total, and one that is not connected does not count. If the whitelabel read fails, the previous whitelabel figure is reused.

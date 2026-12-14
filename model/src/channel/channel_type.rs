@@ -16,8 +16,6 @@ pub enum ChannelType {
     GuildDirectory,
     GuildForum,
     GuildMedia,
-    // Discord ships channel types before documenting them. Rejecting one fails the whole
-    // GUILD_CREATE, so unknown values are kept as-is and passed through unchanged.
     Unknown(u8),
 }
 

@@ -657,11 +657,7 @@ const DELETE_GUILD_CASCADE_QUERY: &str = r#"WITH
     c AS (DELETE FROM channels WHERE "guild_id" = $1)
 DELETE FROM guilds WHERE "guild_id" = $1;"#;
 
-// The cache is shared by every bot, so one bot leaving must not wipe what another still serves
-// (the usual whitelabel setup kicks the public bot after adding theirs). channels.cached_by
-// cannot tell us whether another bot remains: the Go cache writers overwrite it with NULL and
-// both bots' channel events overwrite it with their own id, last writer wins. cleanupdaemon
-// purges the rest once every bot has gone.
+// Another bot may still serve this guild, so cleanupdaemon purges the rest once every bot has left
 const DELETE_GUILD_ROW_QUERY: &str = r#"DELETE FROM guilds WHERE "guild_id" = $1;"#;
 
 fn build_store_channels_query(channels: Vec<Channel>, bot_id: Option<Snowflake>) -> Result<String> {
