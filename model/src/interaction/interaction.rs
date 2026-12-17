@@ -161,7 +161,7 @@ pub struct ModalInteractionActionRowData {
 pub struct ModalInteractionComponentData {
     pub r#type: ComponentType,
     pub custom_id: Box<str>,
-    pub value: Option<Box<str>>,
+    pub value: Option<Value>,
     pub values: Option<Vec<Box<str>>>,
 }
 
