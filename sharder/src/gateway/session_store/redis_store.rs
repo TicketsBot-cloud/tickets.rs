@@ -96,6 +96,7 @@ impl SessionStore for RedisSessionStore {
             seq,
             session_id,
             resume_url,
+            unsaved_guild_ids: None,
         }))
     }
 
@@ -143,6 +144,7 @@ impl SessionStore for RedisSessionStore {
                             seq,
                             session_id,
                             resume_url,
+                            unsaved_guild_ids: None,
                         },
                     );
                 }
