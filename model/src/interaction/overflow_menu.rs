@@ -26,6 +26,7 @@ pub struct MenuActionItem {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub custom_id: Option<Box<str>>,
     pub label: Box<str>,
+    #[serde(default)]
     pub style: MenuActionItemStyle,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub description: Option<Box<str>>,
@@ -37,9 +38,10 @@ pub struct MenuActionItem {
     pub disabled: bool,
 }
 
-#[derive(Serialize_repr, Deserialize_repr, Debug, Copy, Clone)]
+#[derive(Serialize_repr, Deserialize_repr, Debug, Copy, Clone, Default)]
 #[repr(u8)]
 pub enum MenuActionItemStyle {
+    #[default]
     Default = 1,
     Danger = 2,
     Link = 3,
@@ -78,9 +80,8 @@ mod tests {
     }
 
     #[test]
-    fn disabled_defaults_to_false() {
-        let item: MenuActionItem =
-            serde_json::from_str(r#"{"type":26,"label":"Claim","style":1}"#).unwrap();
+    fn style_and_disabled_have_defaults() {
+        let item: MenuActionItem = serde_json::from_str(r#"{"type":26,"label":"Claim"}"#).unwrap();
         assert!(!item.disabled);
         assert!(matches!(item.style, MenuActionItemStyle::Default));
     }
