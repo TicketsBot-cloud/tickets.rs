@@ -1,6 +1,7 @@
 use super::{
-    ActionRow, Button, CheckboxGroup, ColorPicker, Container, File, InputText, Label,
-    MediaGallery, RadioGroup, Section, SelectMenu, Separator, TextDisplay, Thumbnail,
+    ActionRow, Button, CheckboxGroup, ColorPicker, Container, File, InputText, Label, MediaGallery,
+    MenuActionItem, OverflowMenu, RadioGroup, Section, SelectMenu, Separator, TextDisplay,
+    Thumbnail,
 };
 use serde::de::Error;
 use serde::{Deserialize, Deserializer, Serialize};
@@ -26,8 +27,9 @@ pub enum Component {
     // 19 & 20 are not used
     RadioGroup(Box<RadioGroup>),       // 21
     CheckboxGroup(Box<CheckboxGroup>), // 22
-    // 23 to 27 are not modelled
-    ColorPicker(Box<ColorPicker>), // 28
+    OverflowMenu(Box<OverflowMenu>),     // 25
+    MenuActionItem(Box<MenuActionItem>), // 26
+    ColorPicker(Box<ColorPicker>),       // 28
 }
 
 #[derive(Serialize_repr, Deserialize_repr, Debug, Copy, Clone)]
@@ -53,7 +55,8 @@ pub enum ComponentType {
     // 19 & 20 are not used
     RadioGroup = 21,
     CheckboxGroup = 22,
-    // 23 to 27 are not modelled
+    OverflowMenu = 25,
+    MenuActionItem = 26,
     ColorPicker = 28,
 }
 
@@ -82,7 +85,8 @@ impl TryFrom<u64> for ComponentType {
             // 19 & 20 are not used
             21 => Self::RadioGroup,
             22 => Self::CheckboxGroup,
-            // 23 to 27 are not modelled
+            25 => Self::OverflowMenu,
+            26 => Self::MenuActionItem,
             28 => Self::ColorPicker,
             _ => return Err(format!("invalid component type \"{}\"", value).into_boxed_str()),
         })
@@ -126,6 +130,12 @@ impl<'de> Deserialize<'de> for Component {
             }
             ComponentType::CheckboxGroup => {
                 serde_json::from_value(value).map(Component::CheckboxGroup)
+            }
+            ComponentType::OverflowMenu => {
+                serde_json::from_value(value).map(Component::OverflowMenu)
+            }
+            ComponentType::MenuActionItem => {
+                serde_json::from_value(value).map(Component::MenuActionItem)
             }
             ComponentType::ColorPicker => {
                 serde_json::from_value(value).map(Component::ColorPicker)
