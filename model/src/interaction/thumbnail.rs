@@ -17,11 +17,11 @@ pub struct Thumbnail {
 #[derive(Copy, Clone, Debug, Eq, PartialEq, Deserialize_repr, Serialize_repr)]
 #[repr(u8)]
 pub enum ThumbnailSize {
-    /// Discord's default: large on larger screens, medium on small screens.
+    /// Discord's default. Large, or medium when the message has less room.
     LargeResponsive = 0,
     /// Fixed 85px.
     Large = 1,
-    /// Medium on larger screens, small on small screens.
+    /// Medium, or small when the message has less room.
     MediumResponsive = 2,
     /// Fixed 60px.
     Medium = 3,
