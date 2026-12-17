@@ -180,18 +180,18 @@ mod tests {
 
     #[test]
     fn unknown_types_round_trip() {
-        let top = round_trip(r#"{"type":27,"id":1,"data":{"a":[1,2]}}"#);
+        let top = round_trip(r#"{"type":98,"id":1,"data":{"a":[1,2]}}"#);
         assert!(matches!(top, Component::Unknown(_)));
 
         let Component::Container(container) =
-            round_trip(r#"{"type":17,"components":[{"type":29,"x":1}]}"#)
+            round_trip(r#"{"type":17,"components":[{"type":99,"x":1}]}"#)
         else {
             panic!("expected container");
         };
         assert!(matches!(container.components[0], Component::Unknown(_)));
 
         let Component::Section(section) = round_trip(
-            r#"{"type":9,"components":[{"type":10,"content":"a"}],"accessory":{"type":29,"x":1}}"#,
+            r#"{"type":9,"components":[{"type":10,"content":"a"}],"accessory":{"type":99,"x":1}}"#,
         ) else {
             panic!("expected section");
         };
@@ -200,11 +200,11 @@ mod tests {
 
     #[test]
     fn messages_with_unknown_components_parse() {
-        let json = r#"{"id":"1","channel_id":"2","components":[{"type":29}]}"#;
+        let json = r#"{"id":"1","channel_id":"2","components":[{"type":99}]}"#;
         let message: Message = serde_json::from_str(json).unwrap();
         assert!(matches!(message.components[0], Component::Unknown(_)));
 
-        let json = r#"{"id":"3","channel_id":"2","referenced_message":{"id":"1","channel_id":"2","components":[{"type":29}]}}"#;
+        let json = r#"{"id":"3","channel_id":"2","referenced_message":{"id":"1","channel_id":"2","components":[{"type":99}]}}"#;
         let reply: Message = serde_json::from_str(json).unwrap();
         assert!(reply.components.is_empty());
         assert!(reply.referenced_message.is_some());
