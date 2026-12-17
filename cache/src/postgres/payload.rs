@@ -23,6 +23,7 @@ pub enum CachePayload {
     },
     DeleteGuild {
         id: Snowflake,
+        bot_id: Option<Snowflake>,
     },
     GetGuildCount {
         tx: ResultSender<usize>,

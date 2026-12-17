@@ -1,3 +1,12 @@
 - SERVER_ADDR
 - CACHE_URI
+- REDIS_ADDR
 - CORS_ORIGIN (optional, defaults to https://tickets.bot)
+- COUNT_SOURCE (optional, `cache` or `shards`, defaults to `cache`)
+  - `cache` counts rows in the cache's guilds table.
+  - `shards` sums the public sharder's per-shard guild sets in Redis. A new total is only published once a READY for the current layout has rebuilt every shard's set; until then the previous total is kept, with a warning after 10 minutes. The last total is persisted to `tickets:server_count:public` and reused after a restart. With no total yet, `/total` returns 503.
+  - Redis must not evict these keys, so run it with `maxmemory 0` or a `noeviction` policy.
+  - Only switch to `shards` once every shard has identified (not resumed) on a sharder build that writes these sets.
+- INCLUDE_WHITELABEL (optional, `true` or `false`, defaults to `true`, only used with `COUNT_SOURCE=shards`)
+  - Adds servers that have a whitelabel bot but not the public bot, each counted once.
+  - Whitelabel bots never hold back the total, and one that is not connected does not count. If the whitelabel read fails, the previous whitelabel figure is reused.
