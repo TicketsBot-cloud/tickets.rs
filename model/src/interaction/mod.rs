@@ -86,3 +86,6 @@ pub use collapsible::{Collapsible, CollapsibleItem};
 
 mod overflow_menu;
 pub use overflow_menu::{MenuActionItem, MenuActionItemStyle, OverflowMenu, OverflowMenuGroup};
+
+mod color_picker;
+pub use color_picker::ColorPicker;
