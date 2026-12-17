@@ -1,5 +1,5 @@
 use super::{
-    ActionRow, Button, CheckboxGroup, Container, File, InputText, Label, MediaGallery,
+    ActionRow, Button, CheckboxGroup, Collapsible, Container, File, InputText, Label, MediaGallery,
     MenuActionItem, OverflowMenu, RadioGroup, Section, SelectMenu, Separator, TextDisplay,
     Thumbnail,
 };
@@ -27,6 +27,7 @@ pub enum Component {
     // 19 & 20 are not used
     RadioGroup(Box<RadioGroup>),       // 21
     CheckboxGroup(Box<CheckboxGroup>), // 22
+    Collapsible(Box<Collapsible>),       // 24
     OverflowMenu(Box<OverflowMenu>),     // 25
     MenuActionItem(Box<MenuActionItem>), // 26
 }
@@ -54,6 +55,8 @@ pub enum ComponentType {
     // 19 & 20 are not used
     RadioGroup = 21,
     CheckboxGroup = 22,
+    // 23 (Checkbox) is not implemented
+    Collapsible = 24,
     OverflowMenu = 25,
     MenuActionItem = 26,
 }
@@ -83,6 +86,7 @@ impl TryFrom<u64> for ComponentType {
             // 19 & 20 are not used
             21 => Self::RadioGroup,
             22 => Self::CheckboxGroup,
+            24 => Self::Collapsible,
             25 => Self::OverflowMenu,
             26 => Self::MenuActionItem,
             _ => return Err(format!("invalid component type \"{}\"", value).into_boxed_str()),
@@ -127,6 +131,9 @@ impl<'de> Deserialize<'de> for Component {
             }
             ComponentType::CheckboxGroup => {
                 serde_json::from_value(value).map(Component::CheckboxGroup)
+            }
+            ComponentType::Collapsible => {
+                serde_json::from_value(value).map(Component::Collapsible)
             }
             ComponentType::OverflowMenu => {
                 serde_json::from_value(value).map(Component::OverflowMenu)
