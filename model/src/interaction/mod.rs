@@ -81,6 +81,9 @@ pub use radio_group::{RadioGroup, RadioGroupOption};
 mod checkbox_group;
 pub use checkbox_group::{CheckboxGroup, CheckboxGroupOption};
 
+mod collapsible;
+pub use collapsible::{Collapsible, CollapsibleItem};
+
 mod overflow_menu;
 pub use overflow_menu::{MenuActionItem, MenuActionItemStyle, OverflowMenu, OverflowMenuGroup};
 
