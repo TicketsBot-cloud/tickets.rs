@@ -192,7 +192,15 @@ impl Cache for PostgresCache {
 
     #[tracing::instrument(name = "delete_guild", skip(self))]
     async fn delete_guild(&self, id: Snowflake) -> Result<()> {
-        self.send_payload(CachePayload::DeleteGuild { id })
+        self.send_payload(CachePayload::DeleteGuild { id, bot_id: None })
+    }
+
+    #[tracing::instrument(name = "delete_guild_from_bot", skip(self))]
+    async fn delete_guild_from_bot(&self, id: Snowflake, bot_id: Snowflake) -> Result<()> {
+        self.send_payload(CachePayload::DeleteGuild {
+            id,
+            bot_id: Some(bot_id),
+        })
     }
 
     #[tracing::instrument(name = "get_guild_count", skip(self))]

@@ -1,7 +1,7 @@
 use crate::Result;
 use async_trait::async_trait;
 use serde::{Deserialize, Serialize};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 #[async_trait]
 pub trait SessionStore: Send + Sync + 'static {
@@ -18,6 +18,10 @@ pub struct SessionData {
     pub seq: usize,
     pub session_id: String,
     pub resume_url: Option<String>,
+    // Ids a failed READY write left unsaved, kept here because a resume brings no new READY.
+    // A shard holding them shuts down without its session, so the restart identifies.
+    #[serde(skip)]
+    pub unsaved_guild_ids: Option<HashSet<u64>>,
 }
 
 mod redis_store;
