@@ -5,6 +5,8 @@ use serde_repr::{Deserialize_repr, Serialize_repr};
 #[derive(Serialize, Deserialize, Debug)]
 pub struct Thumbnail {
     pub r#type: ComponentType,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub id: Option<u32>,
     pub media: UnfurledMediaItem,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub description: Option<Box<str>>,
@@ -41,4 +43,21 @@ pub struct UnfurledMediaItem {
     pub width: Option<u32>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub content_type: Option<Box<str>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub placeholder: Option<Box<str>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub placeholder_version: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub flags: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub content_scan_metadata: Option<ContentScanMetadata>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub attachment_id: Option<crate::Snowflake>,
+}
+
+#[derive(Serialize, Deserialize, Debug)]
+pub struct ContentScanMetadata {
+    // Lenient on purpose: real payloads carry an undocumented "version", so the shape may drift
+    #[serde(default)]
+    pub flags: u32,
 }
