@@ -7,6 +7,8 @@ use serde_repr::{Deserialize_repr, Serialize_repr};
 pub struct Button {
     pub r#type: ComponentType,
     #[serde(skip_serializing_if = "Option::is_none")]
+    pub id: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub label: Option<Box<str>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub custom_id: Option<Box<str>>,
