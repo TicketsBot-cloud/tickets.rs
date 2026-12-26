@@ -1,24 +1,27 @@
-FROM rust:1.98-bookworm AS builder
+# Build container
+FROM rust:1.100-trixie AS builder
 
-RUN apt-get update && apt-get -y upgrade && apt-get -y install git openssl libssl-dev ca-certificates cmake
-
-RUN mkdir -p /tmp/compile
 WORKDIR /tmp/compile
 
 COPY . .
 
-RUN cargo build --release --bin bot_list_updater
+RUN set -eux && \
+    cargo build --release --locked --bin bot_list_updater
 
 # Prod container
-FROM debian:bookworm
+FROM debian:trixie-slim
 
-RUN apt-get update && apt-get -y upgrade && apt-get -y install openssl libssl-dev ca-certificates
+RUN set -eux && \
+    apt-get update && \
+    apt-get upgrade -y && \
+    apt-get install -y --no-install-recommends "libssl3t64=3.5.*" && \
+    rm -rf /var/lib/apt/lists/* && \
+    useradd -m -u 1000 container
 
+COPY --from=builder /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt
 COPY --from=builder /tmp/compile/target/release/bot_list_updater /srv/bot_list_updater/bot_list_updater
-RUN chmod +x /srv/bot_list_updater/bot_list_updater
 
-RUN useradd -m container
-USER container
+USER 1000
 WORKDIR /srv/bot_list_updater
 
 CMD ["/srv/bot_list_updater/bot_list_updater"]

@@ -3,6 +3,7 @@ use axum::extract::Query;
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::IntoResponse;
 use axum::Extension;
+use global_resolver::is_global;
 use hyper::body::HttpBody;
 use hyper::Uri;
 use jwt::VerifyWithKey;
@@ -70,8 +71,8 @@ pub(crate) async fn proxy(
     let url =
         Url::parse(raw_url).map_err(|_| ("Invalid URL".to_string(), StatusCode::BAD_REQUEST))?;
     let is_private_ip = match url.host() {
-        Some(Host::Ipv4(addr)) => !addr.is_global(),
-        Some(Host::Ipv6(addr)) => !addr.is_global(),
+        Some(Host::Ipv4(addr)) => !is_global(addr.into()),
+        Some(Host::Ipv6(addr)) => !is_global(addr.into()),
         Some(Host::Domain(_)) => false, // Handled by GlobalResolver
         _ => false,
     };

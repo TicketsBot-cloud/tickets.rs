@@ -1,27 +1,29 @@
-FROM rust:1.98-bookworm
+# Build container
+FROM rust:1.100-trixie AS builder
 
-RUN apt-get install -y apt-transport-https
-RUN apt-get update && apt-get -y upgrade && apt-get -y install python3 openssl libssl-dev ca-certificates cmake
-
-RUN mkdir -p /tmp/compile
 WORKDIR /tmp/compile
 
 COPY . .
 
-RUN cargo build --release --bin public
+RUN set -eux && \
+    cargo build --release --locked --bin public
 
-FROM debian:bookworm
+# Prod container
+FROM debian:trixie-slim
 
-RUN apt-get update && apt-get -y upgrade && apt-get -y install python3 openssl libssl-dev ca-certificates tini
+RUN set -eux && \
+    apt-get update && \
+    apt-get upgrade -y && \
+    apt-get install -y --no-install-recommends "libssl3t64=3.5.*" "tini=0.19.*" && \
+    rm -rf /var/lib/apt/lists/* && \
+    useradd -m -u 1000 container
 
-COPY --from=0 /tmp/compile/target/release/public /srv/sharder/sharder
-RUN chmod +x /srv/sharder/sharder
-
-RUN useradd -m container
-USER container
-WORKDIR /srv/sharder
-
+COPY --from=builder /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt
+COPY --from=builder /tmp/compile/target/release/public /srv/sharder/sharder
 COPY ./sharder/entrypoint.sh /entrypoint.sh
+
+USER 1000
+WORKDIR /srv/sharder
 
 ENTRYPOINT ["/usr/bin/tini", "--"]
 CMD ["/bin/bash", "/entrypoint.sh"]

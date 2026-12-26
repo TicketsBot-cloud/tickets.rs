@@ -1,11 +1,14 @@
 [package]
-name = "cache"
+name = "tickets-cache"
 version = "0.1.0"
 authors = ["rxdn"]
 edition = "2018"
 
+[lib]
+name = "cache"
+
 [dependencies]
-model = { path = "../model" }
+model = { package = "tickets-model", path = "../model" }
 tokio = { version = "~1", features = ["full"] }
 futures-util = "0.3"
 serde = { version = "1.0", features = ["derive"] }

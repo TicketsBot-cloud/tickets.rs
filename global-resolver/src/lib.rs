@@ -1,11 +1,13 @@
-#![feature(ip)]
-#![feature(impl_trait_in_assoc_type)]
+mod global_ip;
+pub use global_ip::is_global;
 
 use hyper::client::connect::dns::Name;
 use std::future::Future;
-use std::net::{IpAddr, SocketAddr};
+use std::net::SocketAddr;
+use std::pin::Pin;
 use std::sync::Arc;
 use std::task::{Context, Poll};
+use std::vec;
 use tower::Service;
 use trust_dns_resolver::config::{ResolverConfig, ResolverOpts};
 use trust_dns_resolver::error::ResolveError;
@@ -38,9 +40,9 @@ impl Default for GlobalResolver {
 }
 
 impl Service<Name> for GlobalResolver {
-    type Response = impl Iterator<Item = SocketAddr>;
+    type Response = vec::IntoIter<SocketAddr>;
     type Error = ResolveError;
-    type Future = impl Future<Output = Result<Self::Response, Self::Error>>;
+    type Future = Pin<Box<dyn Future<Output = Result<Self::Response, Self::Error>> + Send>>;
 
     fn poll_ready(&mut self, _: &mut Context<'_>) -> Poll<Result<(), Self::Error>> {
         Poll::Ready(Ok(()))
@@ -54,7 +56,7 @@ impl Service<Name> for GlobalResolver {
 
             let iterator = res
                 .into_iter()
-                .filter(IpAddr::is_global)
+                .filter(|ip| is_global(*ip))
                 .map(|ip| SocketAddr::new(ip, 0))
                 .collect::<Vec<SocketAddr>>()
                 .into_iter();

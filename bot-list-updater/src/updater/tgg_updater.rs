@@ -42,10 +42,7 @@ pub struct TggResponse {
 #[async_trait]
 impl Updater for TggUpdater {
     async fn update(&self, count: usize) -> Result<(), UpdaterError> {
-        let url = format!(
-            "https://top.gg/api/bots/{}/stats",
-            self.bot_id
-        );
+        let url = format!("https://top.gg/api/bots/{}/stats", self.bot_id);
 
         let body = TggRequest {
             server_count: count,

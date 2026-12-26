@@ -1,10 +1,10 @@
+use crate::Result;
 use common::event_forwarding::Event;
 use deadpool_redis::{
     redis::{cmd, Value},
     Pool,
 };
 use tracing::warn;
-use crate::Result;
 
 const BLOCK_MS: usize = 1000;
 

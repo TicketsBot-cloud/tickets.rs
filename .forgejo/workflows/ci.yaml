@@ -1,0 +1,15 @@
+# Managed by tickets/repo-init. Change this repository's pipeline entry in
+# its config.yaml instead of editing this file, or the next run will propose
+# putting it back.
+name: CI
+
+on:
+  pull_request:
+
+jobs:
+  ci:
+    uses: tickets/workflows/.forgejo/workflows/rust-ci.yaml@main
+    with:
+      working_directory: "."
+      apt_packages: "cmake"
+      deny_warnings: false

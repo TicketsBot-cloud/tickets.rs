@@ -1,6 +1,6 @@
-use super::{ComponentType};
-use serde::{Deserialize, Serialize};
 use super::thumbnail::UnfurledMediaItem;
+use super::ComponentType;
+use serde::{Deserialize, Serialize};
 
 #[derive(Serialize, Deserialize, Debug)]
 pub struct Separator {

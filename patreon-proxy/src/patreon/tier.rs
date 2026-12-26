@@ -1,6 +1,6 @@
 use crate::patreon::tier::Tier::{Premium, Whitelabel};
 use serde::{Serialize, Serializer};
-use tracing::log::{warn};
+use tracing::log::warn;
 #[derive(Debug, Copy, Clone, PartialEq, Eq)]
 pub enum Tier {
     Premium,
@@ -14,12 +14,8 @@ pub const TIERS_PREMIUM: &[usize] = &[24807710, 24860764];
 pub const TIERS_WHITELABEL: &[usize] = &[];
 
 // TODO: Don't store these as constants
-pub const TIER_PRIORITY: &[(usize, i32)] = &[
-    (24807722, 3),
-    (24860764, 2),
-    (24807710, 1),
-    (24807661, 0),
-];
+pub const TIER_PRIORITY: &[(usize, i32)] =
+    &[(24807722, 3), (24860764, 2), (24807710, 1), (24807661, 0)];
 
 impl Tier {
     pub fn get_priority(&self, patreon_id: usize) -> i32 {

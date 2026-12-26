@@ -1,3 +1,4 @@
-# export sharder id
-export SHARDER_ID=$(python3 -c "import os; print(os.uname()[1].split('-')[1].strip())")
+#!/bin/bash
+SHARDER_ID=$(uname -n | cut -s -d- -f2)
+export SHARDER_ID
 exec /srv/sharder/sharder

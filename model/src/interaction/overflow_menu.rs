@@ -88,9 +88,8 @@ mod tests {
 
     #[test]
     fn rejects_unknown_style() {
-        assert!(serde_json::from_str::<MenuActionItem>(
-            r#"{"type":26,"label":"x","style":4}"#
-        )
-        .is_err());
+        assert!(
+            serde_json::from_str::<MenuActionItem>(r#"{"type":26,"label":"x","style":4}"#).is_err()
+        );
     }
 }

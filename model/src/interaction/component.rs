@@ -22,11 +22,11 @@ pub enum Component {
     File(Box<File>),                 // 13
     Separator(Box<Separator>),       // 14
     // 15 & 16 are not used
-    Container(Box<Container>),       // 17
-    Label(Box<Label>),               // 18
+    Container(Box<Container>), // 17
+    Label(Box<Label>),         // 18
     // 19 & 20 are not used
-    RadioGroup(Box<RadioGroup>),       // 21
-    CheckboxGroup(Box<CheckboxGroup>), // 22
+    RadioGroup(Box<RadioGroup>),         // 21
+    CheckboxGroup(Box<CheckboxGroup>),   // 22
     Collapsible(Box<Collapsible>),       // 24
     OverflowMenu(Box<OverflowMenu>),     // 25
     MenuActionItem(Box<MenuActionItem>), // 26
@@ -129,24 +129,18 @@ impl<'de> Deserialize<'de> for Component {
                 serde_json::from_value(value).map(Component::SelectMenu)
             }
             ComponentType::InputText => serde_json::from_value(value).map(Component::InputText),
-            ComponentType::RadioGroup => {
-                serde_json::from_value(value).map(Component::RadioGroup)
-            }
+            ComponentType::RadioGroup => serde_json::from_value(value).map(Component::RadioGroup),
             ComponentType::CheckboxGroup => {
                 serde_json::from_value(value).map(Component::CheckboxGroup)
             }
-            ComponentType::Collapsible => {
-                serde_json::from_value(value).map(Component::Collapsible)
-            }
+            ComponentType::Collapsible => serde_json::from_value(value).map(Component::Collapsible),
             ComponentType::OverflowMenu => {
                 serde_json::from_value(value).map(Component::OverflowMenu)
             }
             ComponentType::MenuActionItem => {
                 serde_json::from_value(value).map(Component::MenuActionItem)
             }
-            ComponentType::ColorPicker => {
-                serde_json::from_value(value).map(Component::ColorPicker)
-            }
+            ComponentType::ColorPicker => serde_json::from_value(value).map(Component::ColorPicker),
         }
         .map_err(D::Error::custom)?;
 

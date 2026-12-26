@@ -1,25 +1,27 @@
-FROM rust:1.98-bookworm
+# Build container
+FROM rust:1.100-trixie AS builder
 
-RUN apt-get install -y apt-transport-https
-RUN apt-get update && apt-get -y upgrade && apt-get -y install python3 openssl libssl-dev ca-certificates cmake
-
-RUN mkdir -p /tmp/compile
 WORKDIR /tmp/compile
 
 COPY . .
 
-RUN cargo build --release --bin http-gateway
+RUN set -eux && \
+    cargo build --release --locked --bin http-gateway
 
 # Prod container
-FROM debian:bookworm
+FROM debian:trixie-slim
 
-RUN apt-get update && apt-get -y upgrade && apt-get -y install openssl libssl-dev ca-certificates
+RUN set -eux && \
+    apt-get update && \
+    apt-get upgrade -y && \
+    apt-get install -y --no-install-recommends "libssl3t64=3.5.*" && \
+    rm -rf /var/lib/apt/lists/* && \
+    useradd -m -u 1000 container
 
-COPY --from=0 /tmp/compile/target/release/http-gateway /srv/gateway/http-gateway
-RUN chmod +x /srv/gateway/http-gateway
+COPY --from=builder /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt
+COPY --from=builder /tmp/compile/target/release/http-gateway /srv/gateway/http-gateway
 
-RUN useradd -m container
-USER container
+USER 1000
 WORKDIR /srv/gateway
 
 CMD ["/srv/gateway/http-gateway"]

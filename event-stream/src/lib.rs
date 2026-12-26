@@ -1,5 +1,5 @@
 mod error;
-pub use error::{StreamError, Result};
+pub use error::{Result, StreamError};
 
 mod consumer;
 pub use consumer::Consumer;

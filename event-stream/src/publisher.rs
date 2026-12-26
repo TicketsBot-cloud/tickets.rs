@@ -1,6 +1,6 @@
+use crate::Result;
 use common::event_forwarding;
 use deadpool_redis::{redis::cmd, Pool};
-use crate::Result;
 
 const STREAM_KEY: &str = "stream:gateway-events";
 

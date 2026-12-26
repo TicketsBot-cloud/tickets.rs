@@ -40,6 +40,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     // cannot decrypt any token.
     let keyring = Arc::new(load_keyring_from_env()?);
 
+    // rustls panics on the first TLS connection if more than one provider is compiled in
+    let _ = rustls::crypto::ring::default_provider().install_default();
+
     #[cfg(feature = "use-sentry")]
     let _guard = setup_sentry(&config);
 

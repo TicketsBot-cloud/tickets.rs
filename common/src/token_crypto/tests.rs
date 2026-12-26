@@ -48,7 +48,8 @@ fn vectors_reproduce_and_open() {
         let nonce: [u8; 12] = hex_decode(&v.nonce_hex).try_into().unwrap();
         let want = hex_decode(&v.sealed_hex);
 
-        let got = seal_with_nonce(&k, nonce, v.plaintext.as_bytes(), &bot_id_aad(v.bot_id)).unwrap();
+        let got =
+            seal_with_nonce(&k, nonce, v.plaintext.as_bytes(), &bot_id_aad(v.bot_id)).unwrap();
         assert_eq!(got, want, "{}", v.name);
 
         let opened = open_sealed(&k, &want, &bot_id_aad(v.bot_id)).unwrap();
@@ -56,7 +57,12 @@ fn vectors_reproduce_and_open() {
 
         let cfg = format!("{}:{}", v.key_version, v.key_b64);
         let ring = TokenKeyring::parse(&cfg, &v.key_version.to_string()).unwrap();
-        assert_eq!(ring.open(v.bot_id, v.key_version, &want).unwrap(), v.plaintext, "{}", v.name);
+        assert_eq!(
+            ring.open(v.bot_id, v.key_version, &want).unwrap(),
+            v.plaintext,
+            "{}",
+            v.name
+        );
     }
 }
 
@@ -99,8 +105,14 @@ fn round_trip() {
 fn wrong_bot_id_fails() {
     let ring = ring("1");
     let (sealed, version) = ring.seal(100, "fake-token").unwrap();
-    assert_eq!(ring.open(101, version, &sealed).unwrap_err(), TokenCryptoError::DecryptFailed);
-    assert_eq!(ring.open(0, version, &sealed).unwrap_err(), TokenCryptoError::DecryptFailed);
+    assert_eq!(
+        ring.open(101, version, &sealed).unwrap_err(),
+        TokenCryptoError::DecryptFailed
+    );
+    assert_eq!(
+        ring.open(0, version, &sealed).unwrap_err(),
+        TokenCryptoError::DecryptFailed
+    );
 }
 
 #[test]
@@ -119,11 +131,19 @@ fn tampering_fails() {
     for i in indexes {
         let mut m = sealed.clone();
         m[i] ^= 0x01;
-        assert_eq!(ring.open(5, version, &m).unwrap_err(), TokenCryptoError::DecryptFailed, "index {}", i);
+        assert_eq!(
+            ring.open(5, version, &m).unwrap_err(),
+            TokenCryptoError::DecryptFailed,
+            "index {}",
+            i
+        );
     }
 
     let truncated = &sealed[..sealed.len() - 1];
-    assert_eq!(ring.open(5, version, truncated).unwrap_err(), TokenCryptoError::DecryptFailed);
+    assert_eq!(
+        ring.open(5, version, truncated).unwrap_err(),
+        TokenCryptoError::DecryptFailed
+    );
 }
 
 #[test]
@@ -142,7 +162,10 @@ fn sealed_lengths() {
     let k = make_key(&key(0x11)).unwrap();
     let sealed = seal_with_nonce(&k, [0; 12], b"", &bot_id_aad(1)).unwrap();
     assert_eq!(sealed.len(), MIN_SEALED_LEN);
-    assert_eq!(open_sealed(&k, &sealed, &bot_id_aad(1)).unwrap(), Vec::<u8>::new());
+    assert_eq!(
+        open_sealed(&k, &sealed, &bot_id_aad(1)).unwrap(),
+        Vec::<u8>::new()
+    );
 }
 
 #[test]
@@ -156,27 +179,132 @@ fn parse_failures_never_echo_input() {
     let cases: Vec<(&str, String, &str, KeyConfigError)> = vec![
         ("empty keys", String::new(), "1", KeyConfigError::Empty),
         ("whitespace keys", "   ".into(), "1", KeyConfigError::Empty),
-        ("empty active", format!("1:{good}"), "", KeyConfigError::InvalidActiveVersion),
-        ("missing colon", format!("1{good}"), "1", KeyConfigError::MalformedEntry(1)),
-        ("empty entry", format!("1:{good},"), "1", KeyConfigError::MalformedEntry(2)),
-        ("empty key part", "1:".into(), "1", KeyConfigError::WrongKeyLength(1)),
-        ("bad base64", "1:not*base64*not*base64*not*base64*not*base64!!".into(), "1", KeyConfigError::InvalidBase64(1)),
-        ("newline in base64", format!("1:{newline}"), "1", KeyConfigError::InvalidBase64(1)),
-        ("url safe alphabet", format!("1:{url_safe}"), "1", KeyConfigError::InvalidBase64(1)),
-        ("non canonical bits", format!("1:{non_canonical}"), "1", KeyConfigError::InvalidBase64(1)),
-        ("length 31", format!("1:{short}"), "1", KeyConfigError::WrongKeyLength(1)),
-        ("length 16", format!("1:{}", b64(&key(1)[..16])), "1", KeyConfigError::WrongKeyLength(1)),
-        ("length 33", format!("1:{}", b64(&vec![1u8; 33])), "1", KeyConfigError::WrongKeyLength(1)),
-        ("duplicate", format!("1:{good},1:{}", b64(&key(0x55))), "1", KeyConfigError::DuplicateVersion(2)),
-        ("version zero", format!("0:{good}"), "0", KeyConfigError::InvalidActiveVersion),
-        ("version too large", format!("32768:{good}"), "32768", KeyConfigError::InvalidActiveVersion),
-        ("version negative", format!("-1:{good}"), "1", KeyConfigError::InvalidVersion(1)),
-        ("version leading zero", format!("01:{good}"), "1", KeyConfigError::InvalidVersion(1)),
-        ("version not numeric", format!("a:{good}"), "1", KeyConfigError::InvalidVersion(1)),
-        ("version overflow", format!("99999999999999999999:{good}"), "1", KeyConfigError::InvalidVersion(1)),
-        ("active absent", format!("1:{good}"), "2", KeyConfigError::ActiveVersionMissing),
-        ("active not numeric", format!("1:{good}"), "latest", KeyConfigError::InvalidActiveVersion),
-        ("active zero", format!("1:{good}"), "0", KeyConfigError::InvalidActiveVersion),
+        (
+            "empty active",
+            format!("1:{good}"),
+            "",
+            KeyConfigError::InvalidActiveVersion,
+        ),
+        (
+            "missing colon",
+            format!("1{good}"),
+            "1",
+            KeyConfigError::MalformedEntry(1),
+        ),
+        (
+            "empty entry",
+            format!("1:{good},"),
+            "1",
+            KeyConfigError::MalformedEntry(2),
+        ),
+        (
+            "empty key part",
+            "1:".into(),
+            "1",
+            KeyConfigError::WrongKeyLength(1),
+        ),
+        (
+            "bad base64",
+            "1:not*base64*not*base64*not*base64*not*base64!!".into(),
+            "1",
+            KeyConfigError::InvalidBase64(1),
+        ),
+        (
+            "newline in base64",
+            format!("1:{newline}"),
+            "1",
+            KeyConfigError::InvalidBase64(1),
+        ),
+        (
+            "url safe alphabet",
+            format!("1:{url_safe}"),
+            "1",
+            KeyConfigError::InvalidBase64(1),
+        ),
+        (
+            "non canonical bits",
+            format!("1:{non_canonical}"),
+            "1",
+            KeyConfigError::InvalidBase64(1),
+        ),
+        (
+            "length 31",
+            format!("1:{short}"),
+            "1",
+            KeyConfigError::WrongKeyLength(1),
+        ),
+        (
+            "length 16",
+            format!("1:{}", b64(&key(1)[..16])),
+            "1",
+            KeyConfigError::WrongKeyLength(1),
+        ),
+        (
+            "length 33",
+            format!("1:{}", b64(&vec![1u8; 33])),
+            "1",
+            KeyConfigError::WrongKeyLength(1),
+        ),
+        (
+            "duplicate",
+            format!("1:{good},1:{}", b64(&key(0x55))),
+            "1",
+            KeyConfigError::DuplicateVersion(2),
+        ),
+        (
+            "version zero",
+            format!("0:{good}"),
+            "0",
+            KeyConfigError::InvalidActiveVersion,
+        ),
+        (
+            "version too large",
+            format!("32768:{good}"),
+            "32768",
+            KeyConfigError::InvalidActiveVersion,
+        ),
+        (
+            "version negative",
+            format!("-1:{good}"),
+            "1",
+            KeyConfigError::InvalidVersion(1),
+        ),
+        (
+            "version leading zero",
+            format!("01:{good}"),
+            "1",
+            KeyConfigError::InvalidVersion(1),
+        ),
+        (
+            "version not numeric",
+            format!("a:{good}"),
+            "1",
+            KeyConfigError::InvalidVersion(1),
+        ),
+        (
+            "version overflow",
+            format!("99999999999999999999:{good}"),
+            "1",
+            KeyConfigError::InvalidVersion(1),
+        ),
+        (
+            "active absent",
+            format!("1:{good}"),
+            "2",
+            KeyConfigError::ActiveVersionMissing,
+        ),
+        (
+            "active not numeric",
+            format!("1:{good}"),
+            "latest",
+            KeyConfigError::InvalidActiveVersion,
+        ),
+        (
+            "active zero",
+            format!("1:{good}"),
+            "0",
+            KeyConfigError::InvalidActiveVersion,
+        ),
     ];
 
     for (name, keys, active, want) in cases {
@@ -206,7 +334,10 @@ fn parse_success() {
     ];
 
     for (keys, active, want) in cases {
-        assert_eq!(TokenKeyring::parse(&keys, active).unwrap().active_version(), want);
+        assert_eq!(
+            TokenKeyring::parse(&keys, active).unwrap().active_version(),
+            want
+        );
     }
 }
 
@@ -218,12 +349,21 @@ fn rotation() {
 
     let rotated = ring("2");
     assert_eq!(rotated.active_version(), 2);
-    assert_eq!(rotated.open(9, old_version, &sealed_old).unwrap(), "fake-token");
+    assert_eq!(
+        rotated.open(9, old_version, &sealed_old).unwrap(),
+        "fake-token"
+    );
 
     let (sealed_new, new_version) = rotated.seal(9, "fake-token").unwrap();
     assert_eq!(new_version, 2);
-    assert_eq!(rotated.open(9, new_version, &sealed_new).unwrap(), "fake-token");
-    assert_eq!(rotated.open(9, 1, &sealed_new).unwrap_err(), TokenCryptoError::DecryptFailed);
+    assert_eq!(
+        rotated.open(9, new_version, &sealed_new).unwrap(),
+        "fake-token"
+    );
+    assert_eq!(
+        rotated.open(9, 1, &sealed_new).unwrap_err(),
+        TokenCryptoError::DecryptFailed
+    );
 }
 
 #[test]
@@ -231,7 +371,10 @@ fn unknown_version() {
     let ring = ring("1");
     let (sealed, _) = ring.seal(1, "fake-token").unwrap();
     for version in [-1i16, 0, 3, 32767] {
-        assert_eq!(ring.open(1, version, &sealed).unwrap_err(), TokenCryptoError::UnknownKeyVersion);
+        assert_eq!(
+            ring.open(1, version, &sealed).unwrap_err(),
+            TokenCryptoError::UnknownKeyVersion
+        );
     }
 }
 
@@ -252,30 +395,127 @@ fn resolve_stored_precedence_and_failure() {
     }
 
     let cases = vec![
-        Case { name: "legacy wins", legacy: Some("legacy-token"), ciphertext: Some(&sealed), version: Some(version), want: Ok("legacy-token") },
-        Case { name: "legacy wins over corrupt", legacy: Some("legacy-token"), ciphertext: Some(&corrupt), version: Some(version), want: Ok("legacy-token") },
-        Case { name: "legacy only", legacy: Some("legacy-token"), ciphertext: None, version: None, want: Ok("legacy-token") },
-        Case { name: "sealed when legacy none", legacy: None, ciphertext: Some(&sealed), version: Some(version), want: Ok("sealed-token") },
-        Case { name: "sealed when legacy empty", legacy: Some(""), ciphertext: Some(&sealed), version: Some(version), want: Ok("sealed-token") },
-        Case { name: "corrupt is error", legacy: None, ciphertext: Some(&corrupt), version: Some(version), want: Err(TokenCryptoError::DecryptFailed) },
-        Case { name: "corrupt with empty legacy is error", legacy: Some(""), ciphertext: Some(&corrupt), version: Some(version), want: Err(TokenCryptoError::DecryptFailed) },
-        Case { name: "unknown version", legacy: None, ciphertext: Some(&sealed), version: Some(9), want: Err(TokenCryptoError::UnknownKeyVersion) },
-        Case { name: "short sealed", legacy: None, ciphertext: Some(&short), version: Some(version), want: Err(TokenCryptoError::SealedTooShort) },
-        Case { name: "sealed without version", legacy: None, ciphertext: Some(&sealed), version: None, want: Err(TokenCryptoError::MissingToken) },
-        Case { name: "version without sealed", legacy: None, ciphertext: None, version: Some(version), want: Err(TokenCryptoError::MissingToken) },
-        Case { name: "empty sealed", legacy: None, ciphertext: Some(&[]), version: Some(version), want: Err(TokenCryptoError::MissingToken) },
-        Case { name: "nothing stored", legacy: None, ciphertext: None, version: None, want: Err(TokenCryptoError::MissingToken) },
-        Case { name: "empty legacy only", legacy: Some(""), ciphertext: None, version: None, want: Err(TokenCryptoError::MissingToken) },
+        Case {
+            name: "legacy wins",
+            legacy: Some("legacy-token"),
+            ciphertext: Some(&sealed),
+            version: Some(version),
+            want: Ok("legacy-token"),
+        },
+        Case {
+            name: "legacy wins over corrupt",
+            legacy: Some("legacy-token"),
+            ciphertext: Some(&corrupt),
+            version: Some(version),
+            want: Ok("legacy-token"),
+        },
+        Case {
+            name: "legacy only",
+            legacy: Some("legacy-token"),
+            ciphertext: None,
+            version: None,
+            want: Ok("legacy-token"),
+        },
+        Case {
+            name: "sealed when legacy none",
+            legacy: None,
+            ciphertext: Some(&sealed),
+            version: Some(version),
+            want: Ok("sealed-token"),
+        },
+        Case {
+            name: "sealed when legacy empty",
+            legacy: Some(""),
+            ciphertext: Some(&sealed),
+            version: Some(version),
+            want: Ok("sealed-token"),
+        },
+        Case {
+            name: "corrupt is error",
+            legacy: None,
+            ciphertext: Some(&corrupt),
+            version: Some(version),
+            want: Err(TokenCryptoError::DecryptFailed),
+        },
+        Case {
+            name: "corrupt with empty legacy is error",
+            legacy: Some(""),
+            ciphertext: Some(&corrupt),
+            version: Some(version),
+            want: Err(TokenCryptoError::DecryptFailed),
+        },
+        Case {
+            name: "unknown version",
+            legacy: None,
+            ciphertext: Some(&sealed),
+            version: Some(9),
+            want: Err(TokenCryptoError::UnknownKeyVersion),
+        },
+        Case {
+            name: "short sealed",
+            legacy: None,
+            ciphertext: Some(&short),
+            version: Some(version),
+            want: Err(TokenCryptoError::SealedTooShort),
+        },
+        Case {
+            name: "sealed without version",
+            legacy: None,
+            ciphertext: Some(&sealed),
+            version: None,
+            want: Err(TokenCryptoError::MissingToken),
+        },
+        Case {
+            name: "version without sealed",
+            legacy: None,
+            ciphertext: None,
+            version: Some(version),
+            want: Err(TokenCryptoError::MissingToken),
+        },
+        Case {
+            name: "empty sealed",
+            legacy: None,
+            ciphertext: Some(&[]),
+            version: Some(version),
+            want: Err(TokenCryptoError::MissingToken),
+        },
+        Case {
+            name: "nothing stored",
+            legacy: None,
+            ciphertext: None,
+            version: None,
+            want: Err(TokenCryptoError::MissingToken),
+        },
+        Case {
+            name: "empty legacy only",
+            legacy: Some(""),
+            ciphertext: None,
+            version: None,
+            want: Err(TokenCryptoError::MissingToken),
+        },
     ];
 
     for c in cases {
-        let stored = StoredToken { bot_id: 77, legacy_token: c.legacy, ciphertext: c.ciphertext, key_version: c.version };
+        let stored = StoredToken {
+            bot_id: 77,
+            legacy_token: c.legacy,
+            ciphertext: c.ciphertext,
+            key_version: c.version,
+        };
         let got = ring.resolve_stored(&stored);
         assert_eq!(got, c.want.map(String::from), "{}", c.name);
     }
 
-    let wrong = StoredToken { bot_id: 78, legacy_token: None, ciphertext: Some(&sealed), key_version: Some(version) };
-    assert_eq!(ring.resolve_stored(&wrong).unwrap_err(), TokenCryptoError::DecryptFailed);
+    let wrong = StoredToken {
+        bot_id: 78,
+        legacy_token: None,
+        ciphertext: Some(&sealed),
+        key_version: Some(version),
+    };
+    assert_eq!(
+        ring.resolve_stored(&wrong).unwrap_err(),
+        TokenCryptoError::DecryptFailed
+    );
 }
 
 #[test]
@@ -289,7 +529,12 @@ fn debug_output_is_redacted() {
         assert!(!rendered.contains("102"));
     }
 
-    let stored = StoredToken { bot_id: 1, legacy_token: Some("super-secret-fake"), ciphertext: Some(&[1, 2, 3]), key_version: Some(1) };
+    let stored = StoredToken {
+        bot_id: 1,
+        legacy_token: Some("super-secret-fake"),
+        ciphertext: Some(&[1, 2, 3]),
+        key_version: Some(1),
+    };
     assert!(!format!("{:?}", stored).contains("super-secret-fake"));
 
     let err = ring.open(1, 1, &[0u8; 40]).unwrap_err();

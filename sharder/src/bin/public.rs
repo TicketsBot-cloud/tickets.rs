@@ -31,6 +31,9 @@ fn main() -> Result<()> {
                            // init sharder options
     let config = Config::from_envvar();
 
+    // rustls panics on the first TLS connection if more than one provider is compiled in
+    let _ = rustls::crypto::ring::default_provider().install_default();
+
     #[cfg(feature = "use-sentry")]
     let _guard = setup_sentry(&config);
 
@@ -61,11 +64,7 @@ async fn run(config: Config) -> Result<()> {
     let options = sharder::Options {
         token: Box::from(config.sharder_token.clone()),
         shard_count,
-        presence: StatusUpdate::new(
-            ActivityType::Custom,
-            "/help".to_owned(),
-            StatusType::Online,
-        ),
+        presence: StatusUpdate::new(ActivityType::Custom, "/help".to_owned(), StatusType::Online),
         large_sharding_buckets: config.large_sharding_buckets,
         user_id: config.bot_id,
     };

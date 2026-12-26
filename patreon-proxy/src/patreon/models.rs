@@ -1,8 +1,7 @@
 use chrono::{DateTime, Utc};
 use serde::Deserialize;
 use serde_enum_str::Deserialize_enum_str;
-use tracing::log::{debug};
-
+use tracing::log::debug;
 
 use std::collections::HashMap;
 
@@ -120,9 +119,9 @@ impl PledgeResponse {
             .filter(|member| {
                 member.attributes.patron_status == Some(PatronStatus::ActivePatron)
                     && (member.attributes.last_charge_status == Some(ChargeStatus::Paid)
-                    || member.attributes.last_charge_status == Some(ChargeStatus::Pending)
-                    || member.attributes.last_charge_status == Some(ChargeStatus::FreeTrial)
-                    || member.attributes.last_charge_status == Some(ChargeStatus::None))
+                        || member.attributes.last_charge_status == Some(ChargeStatus::Pending)
+                        || member.attributes.last_charge_status == Some(ChargeStatus::FreeTrial)
+                        || member.attributes.last_charge_status == Some(ChargeStatus::None))
                     && !member
                         .relationships
                         .currently_entitled_tiers

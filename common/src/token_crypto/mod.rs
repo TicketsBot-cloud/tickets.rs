@@ -41,22 +41,45 @@ impl fmt::Display for KeyConfigError {
         match self {
             Self::Empty => write!(f, "invalid key configuration: no keys provided"),
             Self::InvalidActiveVersion => {
-                write!(f, "invalid key configuration: active version is not a valid version number")
+                write!(
+                    f,
+                    "invalid key configuration: active version is not a valid version number"
+                )
             }
-            Self::MalformedEntry(n) => write!(f, "invalid key configuration: entry {} is malformed", n),
+            Self::MalformedEntry(n) => {
+                write!(f, "invalid key configuration: entry {} is malformed", n)
+            }
             Self::InvalidVersion(n) => {
-                write!(f, "invalid key configuration: entry {} has an invalid version", n)
+                write!(
+                    f,
+                    "invalid key configuration: entry {} has an invalid version",
+                    n
+                )
             }
             Self::InvalidBase64(n) => {
-                write!(f, "invalid key configuration: entry {} is not canonical base64", n)
+                write!(
+                    f,
+                    "invalid key configuration: entry {} is not canonical base64",
+                    n
+                )
             }
             Self::WrongKeyLength(n) => {
-                write!(f, "invalid key configuration: entry {} is not {} bytes", n, KEY_LEN)
+                write!(
+                    f,
+                    "invalid key configuration: entry {} is not {} bytes",
+                    n, KEY_LEN
+                )
             }
             Self::DuplicateVersion(n) => {
-                write!(f, "invalid key configuration: entry {} repeats an earlier version", n)
+                write!(
+                    f,
+                    "invalid key configuration: entry {} repeats an earlier version",
+                    n
+                )
             }
-            Self::ActiveVersionMissing => write!(f, "invalid key configuration: active version has no key"),
+            Self::ActiveVersionMissing => {
+                write!(f, "invalid key configuration: active version has no key")
+            }
         }
     }
 }
@@ -140,7 +163,9 @@ fn parse_version(s: &str) -> Option<i16> {
 }
 
 fn make_key(key: &[u8]) -> Option<LessSafeKey> {
-    UnboundKey::new(&AES_256_GCM, key).ok().map(LessSafeKey::new)
+    UnboundKey::new(&AES_256_GCM, key)
+        .ok()
+        .map(LessSafeKey::new)
 }
 
 /// Split from `seal` so tests can reproduce fixed vectors.
@@ -151,8 +176,12 @@ fn seal_with_nonce(
     aad: &[u8],
 ) -> Result<Vec<u8>, TokenCryptoError> {
     let mut body = plaintext.to_vec();
-    key.seal_in_place_append_tag(Nonce::assume_unique_for_key(nonce), Aad::from(aad), &mut body)
-        .map_err(|_| TokenCryptoError::DecryptFailed)?;
+    key.seal_in_place_append_tag(
+        Nonce::assume_unique_for_key(nonce),
+        Aad::from(aad),
+        &mut body,
+    )
+    .map_err(|_| TokenCryptoError::DecryptFailed)?;
 
     let mut out = Vec::with_capacity(NONCE_LEN + body.len());
     out.extend_from_slice(&nonce);
@@ -171,7 +200,11 @@ fn open_sealed(key: &LessSafeKey, sealed: &[u8], aad: &[u8]) -> Result<Vec<u8>, 
 
     let mut buf = rest.to_vec();
     let plaintext = key
-        .open_in_place(Nonce::assume_unique_for_key(nonce), Aad::from(aad), &mut buf)
+        .open_in_place(
+            Nonce::assume_unique_for_key(nonce),
+            Aad::from(aad),
+            &mut buf,
+        )
         .map_err(|_| TokenCryptoError::DecryptFailed)?;
 
     Ok(plaintext.to_vec())
@@ -196,7 +229,9 @@ impl TokenKeyring {
 
             let version = parse_version(version_str).ok_or(KeyConfigError::InvalidVersion(n))?;
             // STANDARD requires canonical padding and zero trailing bits, like the Go re-encode check.
-            let key = BASE64.decode(key_str).map_err(|_| KeyConfigError::InvalidBase64(n))?;
+            let key = BASE64
+                .decode(key_str)
+                .map_err(|_| KeyConfigError::InvalidBase64(n))?;
 
             if key.len() != KEY_LEN {
                 return Err(KeyConfigError::WrongKeyLength(n));
@@ -226,17 +261,30 @@ impl TokenKeyring {
             return Err(TokenCryptoError::EmptyToken);
         }
 
-        let key = self.keys.get(&self.active).ok_or(TokenCryptoError::UnknownKeyVersion)?;
+        let key = self
+            .keys
+            .get(&self.active)
+            .ok_or(TokenCryptoError::UnknownKeyVersion)?;
 
         let mut nonce = [0u8; NONCE_LEN];
-        SystemRandom::new().fill(&mut nonce).map_err(|_| TokenCryptoError::Random)?;
+        SystemRandom::new()
+            .fill(&mut nonce)
+            .map_err(|_| TokenCryptoError::Random)?;
 
         let sealed = seal_with_nonce(key, nonce, token.as_bytes(), &bot_id_aad(bot_id))?;
         Ok((sealed, self.active))
     }
 
-    pub fn open(&self, bot_id: u64, version: i16, sealed: &[u8]) -> Result<String, TokenCryptoError> {
-        let key = self.keys.get(&version).ok_or(TokenCryptoError::UnknownKeyVersion)?;
+    pub fn open(
+        &self,
+        bot_id: u64,
+        version: i16,
+        sealed: &[u8],
+    ) -> Result<String, TokenCryptoError> {
+        let key = self
+            .keys
+            .get(&version)
+            .ok_or(TokenCryptoError::UnknownKeyVersion)?;
         let plaintext = open_sealed(key, sealed, &bot_id_aad(bot_id))?;
         String::from_utf8(plaintext).map_err(|_| TokenCryptoError::DecryptFailed)
     }

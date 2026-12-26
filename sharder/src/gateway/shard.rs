@@ -202,7 +202,7 @@ impl<T: EventForwarder> Shard<T> {
 
         info!(%uri, "Connecting to gateway");
 
-        let (wss, _) = connect_async(uri).await?;
+        let (wss, _) = connect_async(uri.as_str()).await?;
         let (ws_tx, ws_rx) = wss.split();
         self.connect_time = Instant::now();
 

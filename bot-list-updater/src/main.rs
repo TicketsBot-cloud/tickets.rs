@@ -30,12 +30,8 @@ async fn main() {
 
         debug!("Retrieved count of {}", count);
 
-        let (dbl_res, tgg_res) = tokio::join!(
-            dbl_updater.update(count),
-            tgg_updater.update(count),
-        );
-
-
+        let (dbl_res, tgg_res) =
+            tokio::join!(dbl_updater.update(count), tgg_updater.update(count),);
 
         if let Err(e) = dbl_res {
             error!("Error while updating DBL: {}", e);
@@ -44,7 +40,6 @@ async fn main() {
         if let Err(e) = tgg_res {
             error!("Error while updating top.gg: {}", e);
         }
-
 
         info!("Success: Updated count to {}", count);
     }

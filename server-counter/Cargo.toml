@@ -5,8 +5,8 @@ authors = ["rxdn"]
 edition = "2018"
 
 [dependencies]
-model = { path = "../model" }
-cache = { path = "../cache" }
+model = { package = "tickets-model", path = "../model" }
+cache = { package = "tickets-cache", path = "../cache" }
 tokio = { version = "1", features = ["full"] }
 axum = "0.6"
 hyper = { version = "0.14", features = ["http1", "http2", "server", "runtime", "stream"] }

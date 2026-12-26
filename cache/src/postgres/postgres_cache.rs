@@ -65,10 +65,9 @@ impl PostgresCache {
                             info!(id, "Cache worker started and connected");
 
                             if let Err(e) = conn.await {
+                                let e = CacheError::DatabaseError(e);
                                 error!(id, error = %e, "Failed to connect to database");
-                                return Err(backoff::Error::Transient(CacheError::DatabaseError(
-                                    e,
-                                )));
+                                return Err(backoff::Error::Transient(e));
                             }
 
                             info!(id, "Cache worker disconnected");

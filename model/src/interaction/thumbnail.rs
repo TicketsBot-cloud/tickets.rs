@@ -1,4 +1,4 @@
-use super::{ComponentType};
+use super::ComponentType;
 use serde::{Deserialize, Serialize};
 use serde_repr::{Deserialize_repr, Serialize_repr};
 
